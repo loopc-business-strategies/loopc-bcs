@@ -110,6 +110,35 @@ const minimalProps = {
   workflowNote: '',
 }
 
+describe('VoucherEditorPanel close behavior', () => {
+  it('does not close when the dimmed overlay is clicked', () => {
+    const handleVoucherModalBackdropClick = vi.fn()
+    const handleExitVoucherForm = vi.fn()
+    render(
+      <VoucherEditorPanel
+        {...minimalProps}
+        handleVoucherModalBackdropClick={handleVoucherModalBackdropClick}
+        handleExitVoucherForm={handleExitVoucherForm}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('voucher-modal-backdrop'))
+    expect(handleExitVoucherForm).not.toHaveBeenCalled()
+    expect(handleVoucherModalBackdropClick).toHaveBeenCalled()
+  })
+
+  it('closes from the top-right close icon', () => {
+    const handleExitVoucherForm = vi.fn()
+    render(
+      <VoucherEditorPanel
+        {...minimalProps}
+        handleExitVoucherForm={handleExitVoucherForm}
+      />,
+    )
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Close' }), { button: 0 })
+    expect(handleExitVoucherForm).toHaveBeenCalled()
+  })
+})
+
 describe('VoucherEditorPanel print preview', () => {
   beforeEach(() => {
     vi.clearAllMocks()

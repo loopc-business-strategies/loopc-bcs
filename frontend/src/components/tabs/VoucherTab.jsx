@@ -294,34 +294,6 @@ export default function VoucherTab({
       : [],
   }), [])
 
-  const hasDraftLineFormData = useCallback(() => {
-    if (!showLineForm) return false
-    return Boolean(
-      String(lineForm.acCode || '').trim()
-      || String(lineForm.stockCode || '').trim()
-      || String(lineForm.productType || '').trim()
-      || Number(lineForm.amountLC || 0)
-      || Number(lineForm.amountFC || 0)
-      || Number(lineForm.totalAmount || 0)
-      || Number(lineForm.metalAmount || 0)
-      || Number(lineForm.grossWeight || 0)
-      || Number(lineForm.pureWeight || 0)
-      || Number(lineForm.premiumAmount || 0)
-      || Number(lineForm.makingCharges || 0)
-    )
-  }, [showLineForm, lineForm])
-
-  const hasUnsavedVoucherChanges = useCallback(() => {
-    if (mode !== 'create') return false
-    if (hasDraftLineFormData()) return true
-    return buildFormSnapshot(header, lineItems, selectedPartyId) !== initialFormSnapshotRef.current
-  }, [mode, hasDraftLineFormData, buildFormSnapshot, header, lineItems, selectedPartyId])
-
-  const confirmExitVoucherForm = useCallback(() => {
-    if (!hasUnsavedVoucherChanges()) return true
-    return window.confirm('Close voucher form and discard unsaved changes?')
-  }, [hasUnsavedVoucherChanges])
-
   const {
     inventoryProducts,
     loadingInventoryProducts,
@@ -645,17 +617,8 @@ export default function VoucherTab({
     })
   }
 
-  const handleVoucherModalBackdropClick = () => {
-    if (mode !== 'create' && mode !== 'view') return
-    if (dragMetaRef.current.moved) {
-      dragMetaRef.current.moved = false
-      return
-    }
-    if (!confirmExitVoucherForm()) {
-      return
-    }
-    setMode('list')
-  }
+  // Keep the open voucher until Close / × (same intent as Ledger JV). Overlay clicks must not dismiss it.
+  const handleVoucherModalBackdropClick = () => {}
 
   const currentVoucher = editingId ? vouchers.find(v => v._id === editingId) : null
   const currentVoucherStatus = currentVoucher?.status || 'draft'

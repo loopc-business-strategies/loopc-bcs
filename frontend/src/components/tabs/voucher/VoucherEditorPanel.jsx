@@ -424,6 +424,7 @@ export default function VoucherEditorPanel({
                 padding: '0.35rem',
               }
             : undefined}
+          data-testid="voucher-modal-backdrop"
           onClick={(mode === 'create' || mode === 'view') ? handleVoucherModalBackdropClick : undefined}
         >
           <div
