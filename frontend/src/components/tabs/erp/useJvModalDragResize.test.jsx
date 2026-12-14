@@ -73,10 +73,10 @@ describe('useJvModalDragResize', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('allows backdrop close when not dragging or resizing', () => {
+  it('does not close when the dimmed overlay is clicked', () => {
     const onClose = vi.fn()
     render(<JvModalDragResizeHarness onClose={onClose} />)
     fireEvent.click(screen.getByTestId('backdrop'))
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

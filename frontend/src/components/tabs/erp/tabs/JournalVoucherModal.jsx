@@ -106,6 +106,7 @@ export default function JournalVoucherModal({
 
   return (
     <div
+      data-testid="jv-modal-backdrop"
       style={{ position: 'fixed', inset: 0, background: 'rgba(2, 6, 23, 0.62)', zIndex: 1700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return

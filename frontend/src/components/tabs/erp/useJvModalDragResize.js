@@ -34,9 +34,8 @@ export function useJvModalDragResize({
     }, 0)
   }, [])
 
-  const canCloseOnBackdropClick = useCallback(() => (
-    !suppressBackdropCloseRef.current && !jvModalDrag.active && !jvModalResize.active
-  ), [jvModalDrag.active, jvModalResize.active])
+  // Keep Normal JV / Bank JV open until X Close / Cancel / Close. Overlay clicks must not dismiss it.
+  const canCloseOnBackdropClick = useCallback(() => false, [])
 
   const beginJvModalDrag = (event) => {
     if (event.button !== 0) return
