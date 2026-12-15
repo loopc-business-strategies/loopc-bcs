@@ -53,7 +53,6 @@ export default function VoucherActivityLogModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open,
     persistKey: 'voucher-activity-log',
@@ -125,9 +124,7 @@ export default function VoucherActivityLogModal({
 
   return (
     <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget && canCloseOnBackdropClick()) onClose()
-      }}
+      data-testid="voucher-activity-log-backdrop"
       style={{
         position: 'fixed',
         inset: 0,

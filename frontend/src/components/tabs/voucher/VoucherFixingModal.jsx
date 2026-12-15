@@ -85,7 +85,6 @@ export default function VoucherFixingModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open: Boolean(voucher),
     persistKey: 'voucher-fixing',
@@ -110,10 +109,8 @@ export default function VoucherFixingModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Fix ${docNo}`}
+      data-testid="voucher-fixing-backdrop"
       style={{ position: 'fixed', inset: 0, background: backdropColor, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving && canCloseOnBackdropClick()) onClose()
-      }}
     >
       <div
         ref={panelRef}

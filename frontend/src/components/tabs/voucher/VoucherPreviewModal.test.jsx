@@ -92,6 +92,23 @@ describe('VoucherPreviewModal', () => {
     expect(onPrint).toHaveBeenCalled()
   })
 
+  it('does not close when the dimmed overlay is clicked', () => {
+    const onClose = vi.fn()
+    render(
+      <VoucherPreviewModal
+        open
+        onClose={onClose}
+        mode="live"
+        title="Payment Voucher"
+        printModel={basePrintModel}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('voucher-preview-backdrop'))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('allows scrolling in the preview body for tall vouchers', () => {
     const { container } = render(
       <VoucherPreviewModal

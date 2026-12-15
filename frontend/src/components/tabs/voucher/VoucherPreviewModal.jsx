@@ -27,7 +27,6 @@ function VoucherPreviewModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open,
     persistKey: 'voucher-preview',
@@ -54,7 +53,7 @@ function VoucherPreviewModal({
 
   return (
     <div
-      onClick={(e) => { if (e.target === e.currentTarget && canCloseOnBackdropClick()) onClose() }}
+      data-testid="voucher-preview-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
