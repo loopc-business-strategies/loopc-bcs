@@ -19,6 +19,10 @@ const outPath = path.join(outDir, 'LoopC.mobileprovision')
 const BUNDLE_ID = 'com.loopc.bcs'
 const PROFILE_NAME = 'LoopC'
 const PROFILE_TYPE = 'IOS_APP_STORE'
+/** Capabilities required by mobile/ios entitlements (push + universal links). */
+const REQUIRED_CAPABILITIES = ['PUSH_NOTIFICATIONS', 'ASSOCIATED_DOMAINS']
+/** Prefer the distribution cert already embedded in CI (BUILD_CERTIFICATE_BASE64). */
+const PREFERRED_CERT_SERIAL = process.env.IOS_DIST_CERT_SERIAL || 'SG9FXX2ZC3'
 
 function readAscEnv() {
   const raw = fs.readFileSync(ascEnvPath, 'utf8')
@@ -111,6 +115,8 @@ async function main() {
     privateKeyPem,
   })
 
+  const forceRecreate = process.argv.includes('--recreate')
+
   const bundles = await asc(
     token,
     'GET',
@@ -120,34 +126,46 @@ async function main() {
   if (!bundle) throw new Error(`Bundle ID ${BUNDLE_ID} not found`)
   console.log(`Bundle ID ${BUNDLE_ID} → ${bundle.id}`)
 
-  // Prefer existing profile with the expected name
+  const caps = await asc(token, 'GET', `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`)
+  const enabled = new Set(
+    (caps?.data || []).map((c) => String(c.attributes?.capabilityType || '')),
+  )
+  for (const capabilityType of REQUIRED_CAPABILITIES) {
+    if (enabled.has(capabilityType)) {
+      console.log(`Capability already enabled: ${capabilityType}`)
+      continue
+    }
+    console.log(`Enabling capability ${capabilityType}…`)
+    await asc(token, 'POST', '/v1/bundleIdCapabilities', {
+      data: {
+        type: 'bundleIdCapabilities',
+        attributes: { capabilityType },
+        relationships: {
+          bundleId: { data: { type: 'bundleIds', id: bundle.id } },
+        },
+      },
+    })
+    console.log(`Enabled ${capabilityType}`)
+  }
+
   const existing = await asc(
     token,
     'GET',
     `/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=${PROFILE_TYPE}&limit=10`,
   )
-  let profile = (existing?.data || []).find((p) => {
-    // ensure it maps to our bundle when possible
-    return p.attributes?.name === PROFILE_NAME
-  })
+  let profile = (existing?.data || []).find((p) => p.attributes?.name === PROFILE_NAME)
+
+  if (profile && forceRecreate) {
+    console.log(`Deleting existing profile ${PROFILE_NAME} (${profile.id}) for recreate…`)
+    await asc(token, 'DELETE', `/v1/profiles/${profile.id}`)
+    profile = null
+  }
 
   if (profile) {
-    console.log(`Profile already exists: ${PROFILE_NAME} (${profile.id}) state=${profile.attributes?.profileState}`)
+    console.log(
+      `Profile already exists: ${PROFILE_NAME} (${profile.id}) state=${profile.attributes?.profileState} (pass --recreate after capability changes)`,
+    )
   } else {
-    const certs = await asc(
-      token,
-      'GET',
-      '/v1/certificates?filter[certificateType]=DISTRIBUTION&limit=50',
-    )
-    const distCerts = (certs?.data || []).filter((c) =>
-      ['DISTRIBUTION', 'IOS_DISTRIBUTION', 'MAC_APP_DISTRIBUTION'].includes(c.attributes?.certificateType),
-    )
-    // DISTRIBUTION covers Apple Distribution
-    const allDist =
-      distCerts.length > 0
-        ? distCerts
-        : (certs?.data || []).filter((c) => String(c.attributes?.certificateType || '').includes('DISTRIBUTION'))
-
     const listAll = await asc(token, 'GET', '/v1/certificates?limit=200')
     const distribution = (listAll?.data || []).filter((c) => {
       const t = String(c.attributes?.certificateType || '')
@@ -161,13 +179,21 @@ async function main() {
       throw new Error('Need an Apple Distribution certificate in the developer account')
     }
 
-    // Use the newest distribution cert
-    distribution.sort((a, b) =>
-      String(b.attributes?.expirationDate || '').localeCompare(String(a.attributes?.expirationDate || '')),
-    )
-    const cert = distribution[0]
+    let cert =
+      distribution.find((c) => String(c.attributes?.serialNumber || '') === PREFERRED_CERT_SERIAL) ||
+      distribution.find((c) => String(c.id || '') === PREFERRED_CERT_SERIAL) ||
+      null
+    if (!cert) {
+      distribution.sort((a, b) =>
+        String(b.attributes?.expirationDate || '').localeCompare(String(a.attributes?.expirationDate || '')),
+      )
+      cert = distribution[0]
+      console.warn(
+        `Preferred cert ${PREFERRED_CERT_SERIAL} not found; falling back to ${cert.id} serial=${cert.attributes?.serialNumber}`,
+      )
+    }
     console.log(
-      `Using cert ${cert.id} type=${cert.attributes?.certificateType} name=${cert.attributes?.name || '(none)'} expires=${cert.attributes?.expirationDate}`,
+      `Using cert ${cert.id} type=${cert.attributes?.certificateType} serial=${cert.attributes?.serialNumber || '(none)'} name=${cert.attributes?.name || '(none)'} expires=${cert.attributes?.expirationDate}`,
     )
 
     console.log(`Creating profile "${PROFILE_NAME}"…`)
