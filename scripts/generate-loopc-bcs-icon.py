@@ -1,7 +1,9 @@
-"""Generate LoopC BCS app icon assets from the official reference image."""
+"""Generate LoopC BCS app icon assets from the official reference image.
+
+Pads the mark into a safe zone so Android/iOS rounded masks do not clip letterforms.
+"""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from PIL import Image
@@ -17,7 +19,10 @@ OUT_MIPMAP = ROOT / "mobile" / "android" / "app" / "src" / "main" / "res"
 
 SIZES = [1024, 512, 256, 192, 180, 152, 144, 128, 96, 48]
 
-# Android mipmap densities (launcher icon px)
+# Content fraction of canvas (rest is black padding). Android squircles clip more than 66%.
+SAFE_ZONE = 0.52
+ADAPTIVE_SAFE_ZONE = 0.48
+
 MIPMAPS = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -28,7 +33,6 @@ MIPMAPS = {
 
 
 def crush_near_black(img: Image.Image, threshold: int = 12) -> Image.Image:
-    """Force near-black pixels to pure #000000 (no gray fringe)."""
     out = img.convert("RGB")
     px = out.load()
     w, h = out.size
@@ -53,6 +57,55 @@ def black_to_transparent(img: Image.Image, threshold: int = 10) -> Image.Image:
     return rgba
 
 
+def content_bbox_rgb(img: Image.Image, threshold: int = 20) -> tuple[int, int, int, int]:
+    a = img.convert("RGB")
+    px = a.load()
+    w, h = a.size
+    min_x, min_y, max_x, max_y = w, h, -1, -1
+    for y in range(h):
+        for x in range(w):
+            r, g, b = px[x, y]
+            if r > threshold or g > threshold or b > threshold:
+                if x < min_x:
+                    min_x = x
+                if y < min_y:
+                    min_y = y
+                if x > max_x:
+                    max_x = x
+                if y > max_y:
+                    max_y = y
+    if max_x < 0:
+        raise SystemExit("No logo content found")
+    return min_x, min_y, max_x + 1, max_y + 1
+
+
+def fit_on_canvas(
+    cropped: Image.Image,
+    canvas: int,
+    safe_frac: float,
+    *,
+    transparent: bool,
+) -> Image.Image:
+    """Scale cropped mark into safe_frac of canvas, centered."""
+    mode = "RGBA" if transparent else "RGB"
+    bg = (0, 0, 0, 0) if transparent else (0, 0, 0)
+    out = Image.new(mode, (canvas, canvas), bg)
+    safe = max(1, int(canvas * safe_frac))
+    cw, ch = cropped.size
+    scale = min(safe / cw, safe / ch)
+    nw, nh = max(1, int(cw * scale)), max(1, int(ch * scale))
+    resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
+    ox = (canvas - nw) // 2
+    oy = (canvas - nh) // 2
+    if transparent:
+        if resized.mode != "RGBA":
+            resized = resized.convert("RGBA")
+        out.paste(resized, (ox, oy), resized)
+    else:
+        out.paste(resized.convert("RGB"), (ox, oy))
+    return out if not transparent else out
+
+
 def resize_clean(master: Image.Image, size: int) -> Image.Image:
     out = master.resize((size, size), Image.Resampling.LANCZOS)
     return crush_near_black(out, threshold=12)
@@ -64,54 +117,42 @@ def main() -> None:
 
     src = Image.open(REF).convert("RGB")
     assert src.size == (1024, 1024), f"Expected 1024x1024, got {src.size}"
-    master = crush_near_black(src, threshold=8)
+    raw = crush_near_black(src, threshold=8)
 
-    # Brand export pack
+    bbox = content_bbox_rgb(raw)
+    cropped_rgb = raw.crop(bbox)
+    # Padded master for launcher / splash / iOS (black plate, mark inset)
+    master = fit_on_canvas(cropped_rgb, 1024, SAFE_ZONE, transparent=False)
+    master = crush_near_black(master, threshold=8)
+
+    cropped_rgba = black_to_transparent(raw).crop(bbox)
+
     for s in SIZES:
         img = master if s == 1024 else resize_clean(master, s)
         path = OUT_BRAND / f"loopc-bcs-{s}.png"
         img.save(path, "PNG", optimize=True)
         print(f"wrote {path} {img.size}")
 
-    # Expo / app assets — exact brand mark
     master.save(OUT_ASSETS / "icon.png", "PNG", optimize=True)
     resize_clean(master, 48).save(OUT_ASSETS / "favicon.png", "PNG", optimize=True)
+    # Splash: same padded mark so edges stay clear of device chrome
     master.save(OUT_ASSETS / "splash-icon.png", "PNG", optimize=True)
 
-    # Android adaptive background
     Image.new("RGB", (1024, 1024), (0, 0, 0)).save(
         OUT_ASSETS / "android-icon-background.png", "PNG"
     )
 
-    # Adaptive foreground: logo on transparent, scaled into ~66% safe zone
-    rgba = black_to_transparent(master)
-    bbox = rgba.getbbox()
-    if bbox is None:
-        raise SystemExit("No non-black content found in reference")
-    cropped = rgba.crop(bbox)
-    safe = int(1024 * 0.66)
-    cw, ch = cropped.size
-    scale = min(safe / cw, safe / ch)
-    nw, nh = int(cw * scale), int(ch * scale)
-    resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
-    ox = (1024 - nw) // 2
-    oy = (1024 - nh) // 2
-
-    fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    fg.paste(resized, (ox, oy), resized)
+    fg = fit_on_canvas(cropped_rgba, 1024, ADAPTIVE_SAFE_ZONE, transparent=True)
     fg.save(OUT_ASSETS / "android-icon-foreground.png", "PNG")
 
-    # Monochrome (white silhouette) for Android themed icon
+    # Monochrome silhouette from adaptive FG
     mono = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     md = []
-    for r, g, b, a in resized.getdata():
+    for r, g, b, a in fg.getdata():
         md.append((255, 255, 255, 255) if a > 20 else (0, 0, 0, 0))
-    mimg = Image.new("RGBA", resized.size)
-    mimg.putdata(md)
-    mono.paste(mimg, (ox, oy), mimg)
+    mono.putdata(md)
     mono.save(OUT_ASSETS / "android-icon-monochrome.png", "PNG")
 
-    # Legacy/compat names some Expo templates use
     master.save(OUT_ASSETS / "icon-android.png", "PNG", optimize=True)
     master.save(OUT_ASSETS / "icon-ios.png", "PNG", optimize=True)
 
@@ -129,24 +170,17 @@ def main() -> None:
         im = Image.open(OUT_ASSETS / name)
         print(f"  {name}: {im.size} {im.mode}")
 
-    # Update committed Android mipmaps if present
     if OUT_MIPMAP.exists():
         for folder, size in MIPMAPS.items():
             d = OUT_MIPMAP / folder
             if not d.exists():
                 continue
             round_img = resize_clean(master, size)
+            fg_d = fit_on_canvas(cropped_rgba, size, ADAPTIVE_SAFE_ZONE, transparent=True)
             for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
                 target = d / fname
                 if fname == "ic_launcher_foreground.png":
-                    # transparent FG scaled into safe zone for that density
-                    safe_d = int(size * 0.66)
-                    sc = min(safe_d / cw, safe_d / ch)
-                    nw2, nh2 = max(1, int(cw * sc)), max(1, int(ch * sc))
-                    r2 = cropped.resize((nw2, nh2), Image.Resampling.LANCZOS)
-                    layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-                    layer.paste(r2, ((size - nw2) // 2, (size - nh2) // 2), r2)
-                    layer.save(target, "PNG")
+                    fg_d.save(target, "PNG")
                 else:
                     round_img.save(target, "PNG", optimize=True)
                 print(f"mipmap {folder}/{fname} -> {size}x{size}")

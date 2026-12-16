@@ -43,6 +43,7 @@ mg-floor/.expo/
 
 # Apple ASC API keys / local secrets (never commit)
 credentials/apple/
+credentials/firebase/
 tmp-mg-local-exports/
 mobile/credentials.json
 mobile/credentials/

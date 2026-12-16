@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -92,8 +93,6 @@ export default function LoginScreen() {
     )
   }
 
-  const badgeLabel = previewBranding?.logoText || APP_NAME
-
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: accent.primary }]}
@@ -101,10 +100,11 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <View style={styles.logoBadge}>
-            <Text style={styles.logoTextPrimary}>{badgeLabel}</Text>
-          </View>
-          <Text style={styles.title}>{APP_NAME}</Text>
+          <Image
+            source={require('../assets/images/icon.png')}
+            style={styles.logoBadge}
+            accessibilityLabel={APP_NAME}
+          />
         </View>
 
         <View style={styles.form}>
@@ -173,16 +173,10 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   hero: { alignItems: 'center', marginBottom: 28 },
   logoBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+    width: 88,
+    height: 88,
+    borderRadius: 20,
   },
-  logoTextPrimary: { color: '#fff', fontSize: 22, fontWeight: '800', lineHeight: 24 },
-  title: { color: '#fff', fontSize: 28, fontWeight: '800' },
   form: {
     backgroundColor: '#fff',
     borderRadius: 16,
