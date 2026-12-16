@@ -3,6 +3,7 @@ const {
   startMongoMemoryServer,
   isMongooseConnected,
   disconnectMongooseIfConnected,
+  connectMongooseForTests,
 } = require('./mongoMemoryTestServer')
 const { createAlloyMixService } = require('../services/erpAccounting/alloyMixService')
 const {
@@ -34,7 +35,7 @@ beforeAll(async () => {
   process.env.NODE_ENV = 'test'
   process.env.DEFAULT_TENANT = 'mg'
   mongo = await startMongoMemoryServer()
-  await mongoose.connect(mongo.getUri())
+  await connectMongooseForTests(mongoose, mongo.getUri())
 })
 
 afterAll(async () => {
@@ -990,5 +991,127 @@ describe('alloy mix floor bridge', () => {
     const jobs = await listMixJobs({})
     const vaultJobs = jobs.filter((j) => j.currentDepartment === 'vault_room' && j.status === 'in_vault')
     expect(vaultJobs.some((j) => j.mixCode === mixCode)).toBe(true)
+  })
+
+  test('split-child metal loss posts AML and inventory OUT when metal still in vault', async () => {
+    const { user, fineGold, silver, finished, service } = await seedMixFixture()
+    await service.postAlloyMix({
+      user,
+      tenant: 'mg',
+      karat: 14,
+      targetGross: 80,
+      finishedProductId: String(finished._id),
+      lines: [
+        { itemId: String(fineGold._id), gross: 50, role: 'gold', label: 'gold' },
+        { itemId: String(silver._id), gross: 35, role: 'silver', label: 'silver' },
+      ],
+      reuseMixCode: 'BMG-7701',
+    })
+    const beforeQty = await StockMovement.aggregate([
+      { $match: { isDeleted: { $ne: true }, itemId: finished._id } },
+      { $group: { _id: null, qty: { $sum: '$change' } } },
+    ])
+    expect(Number(beforeQty[0]?.qty || 0)).toBeCloseTo(80, 4)
+
+    const lossLines = [
+      { itemId: fineGold._id, name: 'Gold 24K Bar', stockCode: 'XAU', lossGross: 0.5 },
+      { itemId: silver._id, name: 'Fine Silver', stockCode: 'XAG', lossGross: 0.2 },
+    ]
+    const result = await service.postSplitChildMetalLoss({
+      user,
+      reasonBase: 'Gold alloy mix (14K 80 g · updated)',
+      mixCode: 'BMG-7701',
+      lossDepartment: 'rolling',
+      lossLines,
+      finishedProductId: finished._id,
+    })
+    expect(result.inventoryOut?.skipped).toBe(false)
+    expect(Number(result.inventoryOut?.outQty)).toBeCloseTo(0.7, 4)
+
+    const amls = await Transaction.find({
+      isDeleted: { $ne: true },
+      type: 'metal_payment',
+      'voucherMeta.vocNo': { $regex: /^AML-BMG-7701-ROLLING-/i },
+    }).lean()
+    expect(amls.length).toBeGreaterThanOrEqual(2)
+
+    const afterQty = await StockMovement.aggregate([
+      { $match: { isDeleted: { $ne: true }, itemId: finished._id } },
+      { $group: { _id: null, qty: { $sum: '$change' } } },
+    ])
+    expect(Number(afterQty[0]?.qty || 0)).toBeCloseTo(79.3, 4)
+
+    const liveFinished = await InventoryItem.findById(finished._id).lean()
+    expect(Number(liveFinished.quantity)).toBeCloseTo(79.3, 4)
+
+    // Idempotent: second call with same loss step must not double-cut inventory.
+    const again = await service.postSplitChildMetalLossInventoryOut({
+      user,
+      finishedProductId: finished._id,
+      mixCode: 'BMG-7701',
+      lossDepartment: 'rolling',
+      stepLoss: 0.7,
+    })
+    expect(again.skipped).toBe(true)
+    expect(again.reason).toBe('already_posted')
+  })
+
+  test('split-child metal loss skips inventory OUT when floor return already netted loss', async () => {
+    const { user, fineGold, silver, finished, service } = await seedMixFixture()
+    await service.postAlloyMix({
+      user,
+      tenant: 'mg',
+      karat: 14,
+      targetGross: 80,
+      finishedProductId: String(finished._id),
+      lines: [
+        { itemId: String(fineGold._id), gross: 50, role: 'gold', label: 'gold' },
+        { itemId: String(silver._id), gross: 35, role: 'silver', label: 'silver' },
+      ],
+      reuseMixCode: 'BMG-7702',
+    })
+    // Simulate floor leave 80 / return 79.3 (loss already absorbed in catalog).
+    await StockMovement.create({
+      itemId: finished._id,
+      itemName: finished.name,
+      change: -80,
+      quantityBefore: 80,
+      quantityAfter: 0,
+      reason: 'Alloy mix on floor · BMG-7702 → rolling (80 g)',
+      actorId: user._id,
+      actorName: user.name,
+    })
+    await StockMovement.create({
+      itemId: finished._id,
+      itemName: finished.name,
+      change: 79.3,
+      quantityBefore: 0,
+      quantityAfter: 79.3,
+      reason: 'Alloy mix returned to vault · BMG-7702 from rolling (79.3 g)',
+      actorId: user._id,
+      actorName: user.name,
+    })
+    await InventoryItem.updateOne({ _id: finished._id }, { $set: { quantity: 79.3 } })
+
+    const result = await service.postSplitChildMetalLoss({
+      user,
+      reasonBase: 'Gold alloy mix (14K 80 g · updated)',
+      mixCode: 'BMG-7702',
+      lossDepartment: 'rolling',
+      lossLines: [
+        { itemId: fineGold._id, name: 'Gold 24K Bar', stockCode: 'XAU', lossGross: 0.5 },
+        { itemId: silver._id, name: 'Fine Silver', stockCode: 'XAG', lossGross: 0.2 },
+      ],
+      finishedProductId: finished._id,
+    })
+    expect(result.inventoryOut?.skipped).toBe(true)
+    expect(result.inventoryOut?.reason).toBe('floor_cycle_netted')
+
+    const afterQty = await StockMovement.aggregate([
+      { $match: { isDeleted: { $ne: true }, itemId: finished._id } },
+      { $group: { _id: null, qty: { $sum: '$change' } } },
+    ])
+    // 80 receive − 80 leave + 79.3 return = 79.3 (no extra metal-loss OUT)
+    expect(Number(afterQty[0]?.qty || 0)).toBeCloseTo(79.3, 4)
   })
 })

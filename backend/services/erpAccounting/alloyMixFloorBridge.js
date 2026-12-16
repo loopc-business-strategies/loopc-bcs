@@ -2739,6 +2739,8 @@ async function autoUpdateAlloyMixAfterMetalOut({
         mixCode: rootCode,
         lossDepartment,
         lossLines,
+        // Reduce finished/WIP catalog when floor leave/return has not already netted the loss.
+        finishedProductId: job.finishedProductId || null,
       })
     }
     const nextComponents = lines

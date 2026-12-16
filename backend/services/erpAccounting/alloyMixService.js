@@ -919,8 +919,130 @@ function createAlloyMixService({
   }
 
   /**
+   * Reason tag for split-child metal-loss inventory OUT (idempotent).
+   */
+  function splitChildMetalLossInventoryReason({ mixCode, lossDepartment, lossGross }) {
+    const batch = String(mixCode || '').trim().toUpperCase() || 'MIX'
+    const dept = normalizeAmlLossDepartment(lossDepartment)
+    const g = toQty(lossGross)
+    return `Alloy mix metal loss inventory · ${batch} · ${dept} · ${g} g`
+  }
+
+  /**
+   * True when floor leave/return StockMovements already removed `stepLoss` from catalog
+   * (OUT full weight, IN outGross) — do not post a second inventory OUT.
+   */
+  async function floorCycleAlreadyNettedLoss({
+    itemId,
+    mixCode,
+    stepLoss,
+  }) {
+    if (!StockMovement || !itemId || !(Number(stepLoss) > GROSS_EPS)) return false
+    const code = String(mixCode || '').trim().toUpperCase()
+    if (!code) return false
+    const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const moves = await StockMovement.find({
+      isDeleted: { $ne: true },
+      itemId,
+      reason: { $regex: new RegExp(`Alloy mix (?:on floor|returned to vault) · ${escaped}`) },
+    })
+      .select('change reason')
+      .lean()
+    let leave = 0
+    let returned = 0
+    for (const m of moves || []) {
+      const ch = Number(m.change || 0)
+      const reason = String(m.reason || '')
+      if (/on floor/i.test(reason)) leave = toQty(leave + Math.abs(ch))
+      if (/returned to vault/i.test(reason)) returned = toQty(returned + Math.max(0, ch))
+    }
+    const net = toQty(leave - returned)
+    // Still on floor (leave without return) or return already short by ≥ stepLoss.
+    return net + GROSS_EPS >= toQty(stepLoss)
+  }
+
+  /**
+   * Reduce finished/WIP catalog qty for split-child metal loss when floor movements
+   * have not already absorbed the grams (e.g. loss booked while metal still in vault).
+   */
+  async function postSplitChildMetalLossInventoryOut({
+    user,
+    finishedProductId,
+    mixCode = '',
+    lossDepartment = '',
+    stepLoss = 0,
+    stockDate = new Date(),
+  }) {
+    if (!InventoryItem || !StockMovement) return null
+    const lossGross = toQty(stepLoss)
+    if (!(lossGross > GROSS_EPS) || !finishedProductId) return null
+
+    const reason = splitChildMetalLossInventoryReason({
+      mixCode,
+      lossDepartment,
+      lossGross,
+    })
+    const existing = await StockMovement.findOne({
+      isDeleted: { $ne: true },
+      itemId: finishedProductId,
+      reason,
+    }).lean()
+    if (existing) {
+      return { skipped: true, reason: 'already_posted', movementId: String(existing._id) }
+    }
+
+    if (await floorCycleAlreadyNettedLoss({
+      itemId: finishedProductId,
+      mixCode,
+      stepLoss: lossGross,
+    })) {
+      return { skipped: true, reason: 'floor_cycle_netted' }
+    }
+
+    const item = await InventoryItem.findOne({
+      _id: finishedProductId,
+      isDeleted: { $ne: true },
+    })
+    if (!item) return null
+
+    const beforeQty = await catalogOnHandFromMovements(StockMovement, item._id)
+    if (beforeQty + GROSS_EPS < lossGross) {
+      // Cannot take more than on hand — still book what is available so AML and stock converge.
+      if (!(beforeQty > GROSS_EPS)) {
+        return { skipped: true, reason: 'insufficient_stock', onHand: beforeQty }
+      }
+    }
+    const outQty = toQty(Math.min(beforeQty, lossGross))
+    const afterQty = toQty(Math.max(0, beforeQty - outQty))
+    item.quantity = afterQty
+    item.updatedBy = user?._id || item.updatedBy
+    await item.save()
+
+    const [move] = await StockMovement.create([{
+      itemId: item._id,
+      itemName: item.name,
+      change: -outQty,
+      quantityBefore: beforeQty,
+      quantityAfter: afterQty,
+      reason,
+      actorId: user?._id || null,
+      actorName: user?.name || '',
+    }])
+    return {
+      skipped: false,
+      outQty,
+      quantityBefore: beforeQty,
+      quantityAfter: afterQty,
+      movementId: move?._id ? String(move._id) : null,
+      reason,
+    }
+  }
+
+  /**
    * Post incremental Metal Loss (AML) vouchers for a split child job returning from a floor
    * department (split children have no standalone StockMovement to reverse/re-post).
+   * Also posts inventory OUT on the finished/WIP catalog item when floor leave/return
+   * has not already removed those grams from on-hand.
    */
   async function postSplitChildMetalLoss({
     user,
@@ -928,11 +1050,12 @@ function createAlloyMixService({
     mixCode = '',
     lossDepartment = '',
     lossLines = [],
+    finishedProductId = null,
     stockDate = new Date(),
   } = {}) {
     const metalLossMapping = await resolveAlloyMetalLossMapping(null)
     if (!metalLossMapping?.debitAccountId) return null
-    return postMetalLossPositionVoucher({
+    const aml = await postMetalLossPositionVoucher({
       user,
       session: null,
       stockDate,
@@ -942,9 +1065,33 @@ function createAlloyMixService({
       mixCode,
       lossDepartment,
     })
+    const stepLoss = toQty(
+      (Array.isArray(lossLines) ? lossLines : []).reduce(
+        (s, row) => s + Number(row.lossGross || 0),
+        0,
+      ),
+    )
+    let inventoryOut = null
+    if (finishedProductId && stepLoss > GROSS_EPS) {
+      inventoryOut = await postSplitChildMetalLossInventoryOut({
+        user,
+        finishedProductId,
+        mixCode,
+        lossDepartment,
+        stepLoss,
+        stockDate,
+      })
+    }
+    return aml ? { ...aml, inventoryOut, stepLoss } : { inventoryOut, stepLoss }
   }
 
-  return { postAlloyMix, reverseAlloyMix, postSplitChildMetalLoss }
+  return {
+    postAlloyMix,
+    reverseAlloyMix,
+    postSplitChildMetalLoss,
+    postSplitChildMetalLossInventoryOut,
+    splitChildMetalLossInventoryReason,
+  }
 }
 
 module.exports = {
