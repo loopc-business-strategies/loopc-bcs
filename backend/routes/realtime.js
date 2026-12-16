@@ -12,7 +12,7 @@ router.get('/events', protect, (req, res) => {
 
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache, no-transform')
-  res.setHeader('Connection', 'keep-alive')
+  // Do not set Connection: keep-alive — forbidden on HTTP/2 and causes ERR_HTTP2_PROTOCOL_ERROR
   res.setHeader('X-Accel-Buffering', 'no')
   if (typeof res.flushHeaders === 'function') res.flushHeaders()
 
@@ -31,11 +31,18 @@ router.get('/events', protect, (req, res) => {
     res.write(`: keep-alive ${Date.now()}\n\n`)
   }, 25000)
 
-  req.on('close', () => {
+  const cleanup = () => {
     clearInterval(heartbeat)
     bus.off('event', onEvent)
-    res.end()
-  })
+    try {
+      res.end()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  req.on('close', cleanup)
+  res.on('error', cleanup)
 })
 
 module.exports = router

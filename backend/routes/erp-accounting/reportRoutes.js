@@ -1200,7 +1200,7 @@ router.get('/reports/market-prices/stream', protect, async (req, res) => {
     res.status(200)
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
     res.setHeader('Cache-Control', 'no-cache, no-transform')
-    res.setHeader('Connection', 'keep-alive')
+    // Do not set Connection: keep-alive — forbidden on HTTP/2 and causes ERR_HTTP2_PROTOCOL_ERROR
     res.setHeader('X-Accel-Buffering', 'no')
     if (typeof res.flushHeaders === 'function') res.flushHeaders()
 
@@ -1246,6 +1246,7 @@ router.get('/reports/market-prices/stream', protect, async (req, res) => {
 
     req.on('close', cleanup)
     req.on('aborted', cleanup)
+    res.on('error', cleanup)
   } catch (err) {
     console.error('[reports] market-prices stream error:', err)
     if (!res.headersSent) res.status(500).json({ success: false, message: 'Internal server error' })
