@@ -1,6 +1,10 @@
 /**
- * Prepare LoopC BCS ASC submission extras: age rating + App Review detail.
- * Usage: node scripts/prepare-bcs-asc-submission.mjs
+ * Prepare LoopC BCS ASC submission extras: age rating + App Review detail + attach build.
+ *
+ * Usage:
+ *   node scripts/prepare-bcs-asc-submission.mjs
+ *   node scripts/prepare-bcs-asc-submission.mjs --attach-build
+ *   ASC_DEMO_NAME=… ASC_DEMO_PASSWORD=… node scripts/prepare-bcs-asc-submission.mjs --set-demo
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -10,7 +14,14 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const ascEnvPath = path.join(root, 'credentials', 'apple', 'asc.env')
-const keyPath = path.join(root, 'credentials', 'apple', 'AuthKey_744D6GFXZ9.p8')
+
+function resolveKeyPath(keyId) {
+  const preferred = path.join(root, 'credentials', 'apple', `AuthKey_${keyId}.p8`)
+  if (fs.existsSync(preferred)) return preferred
+  const fallback = path.join(root, 'credentials', 'apple', 'AuthKey_744D6GFXZ9.p8')
+  if (fs.existsSync(fallback)) return fallback
+  throw new Error(`Missing AuthKey_${keyId}.p8 under credentials/apple`)
+}
 
 function readAscEnv() {
   const raw = fs.readFileSync(ascEnvPath, 'utf8')
@@ -92,12 +103,39 @@ async function asc(token, method, urlPath, body) {
   return json
 }
 
+async function upsertReviewDetail(token, versionId, attrs) {
+  let review
+  try {
+    review = await asc(token, 'GET', `/v1/appStoreVersions/${versionId}/appStoreReviewDetail`)
+  } catch {
+    review = null
+  }
+  if (!review?.data?.id) {
+    await asc(token, 'POST', '/v1/appStoreReviewDetails', {
+      data: {
+        type: 'appStoreReviewDetails',
+        attributes: attrs,
+        relationships: {
+          appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } },
+        },
+      },
+    })
+    return 'created'
+  }
+  await asc(token, 'PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, {
+    data: { type: 'appStoreReviewDetails', id: review.data.id, attributes: attrs },
+  })
+  return 'updated'
+}
+
 async function main() {
+  const setDemoOnly = process.argv.includes('--set-demo')
+  const attach = process.argv.includes('--attach-build')
   const env = readAscEnv()
   const token = makeJwt({
     issuerId: env.issuerId,
     keyId: env.keyId,
-    privateKeyPem: fs.readFileSync(keyPath, 'utf8'),
+    privateKeyPem: fs.readFileSync(resolveKeyPath(env.keyId), 'utf8'),
   })
   const appId = env.bcsAscAppId
 
@@ -107,11 +145,33 @@ async function main() {
   const versionId = version.id
   console.log(`Version ${version.attributes.versionString} ${version.attributes.appStoreState}`)
 
+  const demoName = String(process.env.ASC_DEMO_NAME || '').trim()
+  const demoPassword = String(process.env.ASC_DEMO_PASSWORD || '').trim()
+
+  if (setDemoOnly) {
+    if (!demoName || !demoPassword) {
+      throw new Error('ASC_DEMO_NAME and ASC_DEMO_PASSWORD are required with --set-demo')
+    }
+    const action = await upsertReviewDetail(token, versionId, {
+      contactFirstName: 'Nandha',
+      contactLastName: 'Kumar',
+      contactPhone: '+918220079997',
+      contactEmail: 'business@loopcstrategies.com',
+      demoAccountRequired: true,
+      demoAccountName: demoName,
+      demoAccountPassword: demoPassword,
+      notes:
+        'LoopC BCS is a multi-tenant B2B ops companion. Sign in with company code mg + the demo username/password. Export compliance: HTTPS only (ITSAppUsesNonExemptEncryption false).',
+    })
+    console.log(`App Review detail ${action} with demo account (credentials not logged)`)
+    console.log(JSON.stringify({ ok: true, demoSet: true, demoNameLength: demoName.length }))
+    return
+  }
+
   const infos = await asc(token, 'GET', `/v1/apps/${appId}/appInfos?limit=5`)
   const info = infos.data?.[0]
   if (!info) throw new Error('No appInfo')
 
-  // Age rating lives on appInfo in newer ASC API
   let age
   try {
     age = await asc(token, 'GET', `/v1/appInfos/${info.id}/ageRatingDeclaration`)
@@ -123,7 +183,6 @@ async function main() {
   if (!ageId) throw new Error('No ageRatingDeclaration id')
   console.log(`Age rating declaration ${ageId}`)
 
-  // Business ops + team chat; no kids / violence / gambling content
   const ageAttrs = {
     alcoholTobaccoOrDrugUseOrReferences: 'NONE',
     contests: 'NONE',
@@ -157,88 +216,93 @@ async function main() {
     console.log('Age rating updated')
   } catch (e) {
     console.error('Age rating first PATCH detail:', JSON.stringify(e.body?.errors || e.body, null, 2).slice(0, 2500))
-    // Retry with only attributes Apple complained about + core content answers
     await asc(token, 'PATCH', `/v1/ageRatingDeclarations/${ageId}`, {
       data: { type: 'ageRatingDeclarations', id: ageId, attributes: ageAttrs },
     })
     console.log('Age rating updated on retry')
   }
 
-  // App Review detail
-  let review
-  try {
-    review = await asc(token, 'GET', `/v1/appStoreVersions/${versionId}/appStoreReviewDetail`)
-  } catch {
-    review = null
+  const reviewAttrs = {
+    contactFirstName: 'Nandha',
+    contactLastName: 'Kumar',
+    contactPhone: '+918220079997',
+    contactEmail: 'business@loopcstrategies.com',
+    demoAccountRequired: true,
+    notes:
+      'LoopC BCS is a multi-tenant B2B ops companion. Sign in with company code mg + username + password. Export compliance: HTTPS only (ITSAppUsesNonExemptEncryption false).',
   }
-  if (!review?.data?.id) {
-    review = await asc(token, 'POST', '/v1/appStoreReviewDetails', {
-      data: {
-        type: 'appStoreReviewDetails',
-        attributes: {
-          contactFirstName: 'Nandha',
-          contactLastName: 'Kumar',
-          contactPhone: '+918220079997',
-          contactEmail: 'business@loopcstrategies.com',
-          demoAccountRequired: true,
-          demoAccountName: 'PROVIDE_MG_DEMO_USER',
-          demoAccountPassword: 'PROVIDE_MG_DEMO_PASSWORD',
-          notes:
-            'LoopC BCS is a multi-tenant B2B ops companion. Sign in with company code + username + password. Use the demo credentials below for MG tenant. Export compliance: HTTPS only (ITSAppUsesNonExemptEncryption false).',
-        },
-        relationships: {
-          appStoreVersion: {
-            data: { type: 'appStoreVersions', id: versionId },
-          },
-        },
-      },
-    })
-    console.log('Created App Review detail (demo credentials are placeholders — replace before submit)')
-  } else {
-    await asc(token, 'PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, {
-      data: {
-        type: 'appStoreReviewDetails',
-        id: review.data.id,
-        attributes: {
-          contactFirstName: 'Nandha',
-          contactLastName: 'Kumar',
-          contactPhone: '+918220079997',
-          contactEmail: 'business@loopcstrategies.com',
-          demoAccountRequired: true,
-          notes:
-            'LoopC BCS is a multi-tenant B2B ops companion. Sign in with company code + username + password. Export compliance: HTTPS only.',
-        },
-      },
-    })
-    console.log('Updated App Review detail')
+  if (demoName && demoPassword) {
+    reviewAttrs.demoAccountName = demoName
+    reviewAttrs.demoAccountPassword = demoPassword
   }
+  const reviewAction = await upsertReviewDetail(token, versionId, reviewAttrs)
+  console.log(
+    demoName
+      ? `App Review detail ${reviewAction} with demo account`
+      : `App Review detail ${reviewAction} (set ASC_DEMO_* or run --set-demo for real MG login)`,
+  )
 
-  // Builds available for this app
   const builds = await asc(
     token,
     'GET',
     `/v1/builds?filter[app]=${appId}&sort=-uploadedDate&limit=5&fields[builds]=version,uploadedDate,processingState,expired`,
   )
-  console.log(
-    'Recent builds:',
-    (builds.data || []).map((b) => ({
-      id: b.id,
-      version: b.attributes?.version,
-      processing: b.attributes?.processingState,
-      uploaded: b.attributes?.uploadedDate,
-    })),
-  )
+  const buildRows = (builds.data || []).map((b) => ({
+    id: b.id,
+    version: b.attributes?.version,
+    processing: b.attributes?.processingState,
+    uploaded: b.attributes?.uploadedDate,
+    expired: b.attributes?.expired,
+  }))
+  console.log('Recent builds:', buildRows)
+
+  let attachedBuildId = null
+  if (attach) {
+    const valid = (builds.data || []).find(
+      (b) => b.attributes?.processingState === 'VALID' && !b.attributes?.expired,
+    )
+    if (!valid) {
+      console.log('No VALID build yet — re-run with --attach-build after processing finishes')
+    } else {
+      const current = await asc(
+        token,
+        'GET',
+        `/v1/appStoreVersions/${versionId}/build?fields[builds]=version,processingState`,
+      ).catch(() => null)
+      if (current?.data?.id === valid.id) {
+        console.log(`Build already attached: ${valid.id}`)
+        attachedBuildId = valid.id
+      } else {
+        await asc(token, 'PATCH', `/v1/appStoreVersions/${versionId}`, {
+          data: {
+            type: 'appStoreVersions',
+            id: versionId,
+            relationships: {
+              build: { data: { type: 'builds', id: valid.id } },
+            },
+          },
+        })
+        attachedBuildId = valid.id
+        console.log(
+          `Attached build ${valid.id} (cf ${valid.attributes?.version}) to version ${version.attributes.versionString}`,
+        )
+      }
+    }
+  }
 
   console.log(
     JSON.stringify(
       {
         ok: true,
+        attachedBuildId,
         stillBlocked: [
           'Screenshots (must upload in ASC UI)',
           'App Privacy questionnaire (ASC UI)',
-          'Replace demo Account placeholders with real MG login',
-          'Wait for CI/TestFlight build PROCESSING→VALID, then attach to version',
-        ],
+          demoName ? null : 'Replace demo Account placeholders with real MG login (--set-demo)',
+          attachedBuildId || !attach
+            ? null
+            : 'Wait for CI/TestFlight build PROCESSING→VALID, then re-run with --attach-build',
+        ].filter(Boolean),
       },
       null,
       2,

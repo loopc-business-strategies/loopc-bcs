@@ -1,0 +1,30 @@
+# One-shot: push MG smoke login into App Store Review demo fields (never echoed).
+name: Update BCS ASC demo login
+on:
+  workflow_dispatch:
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Write ASC API key + env
+        env:
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          mkdir -p credentials/apple
+          printf '%s\n' "$ASC_KEY_P8" > "credentials/apple/AuthKey_${ASC_KEY_ID}.p8"
+          {
+            echo "issuerId=$ASC_ISSUER_ID"
+            echo "keyId=$ASC_KEY_ID"
+            echo "bcsAscAppId=6847991910"
+          } > credentials/apple/asc.env
+      - name: Patch App Review demo account
+        env:
+          ASC_DEMO_NAME: ${{ secrets.SMOKE_AUTH_NAME_MG }}
+          ASC_DEMO_PASSWORD: ${{ secrets.SMOKE_AUTH_PASSWORD_MG }}
+        run: node scripts/prepare-bcs-asc-submission.mjs --set-demo
