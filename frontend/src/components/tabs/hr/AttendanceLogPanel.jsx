@@ -167,6 +167,15 @@ function IconLeave({ className = 'h-4 w-4' }) {
   )
 }
 
+function IconSearch({ className = 'h-4 w-4' }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.35-4.35" />
+    </svg>
+  )
+}
+
 function IconClock({ className = 'h-4 w-4' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -225,6 +234,7 @@ export default function AttendanceLogPanel({ token }) {
   const [bulkCheckOut, setBulkCheckOut] = useState('18:00')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
 
   const monthOptions = useMonthFilterOptions(langCode)
   const yearOptions = useMemo(() => {
@@ -244,8 +254,20 @@ export default function AttendanceLogPanel({ token }) {
     { value: 'late', label: t('late') },
   ], [t])
 
-  const allSelected = employees.length > 0 && selectedIds.size === employees.length
-  const someSelected = selectedIds.size > 0 && !allSelected
+  const visibleEmployees = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return employees
+    return employees.filter((emp) => {
+      const name = String(emp.name || '').toLowerCase()
+      const idNumber = String(emp.idNumber || '').toLowerCase()
+      const code = String(emp.employeeCode || '').toLowerCase()
+      return name.includes(q) || idNumber.includes(q) || code.includes(q)
+    })
+  }, [employees, searchQuery])
+
+  const allSelected = visibleEmployees.length > 0
+    && visibleEmployees.every((e) => selectedIds.has(e._id))
+  const someSelected = !allSelected && visibleEmployees.some((e) => selectedIds.has(e._id))
 
   const setMonthFilter = (year, month) => {
     setFilterYear(year)
@@ -326,7 +348,7 @@ export default function AttendanceLogPanel({ token }) {
       setSelectedIds(new Set())
       return
     }
-    setSelectedIds(new Set(employees.map((e) => e._id)))
+    setSelectedIds(new Set(visibleEmployees.map((e) => e._id)))
   }
 
   const toggleSelectOne = (id) => {
@@ -429,7 +451,7 @@ export default function AttendanceLogPanel({ token }) {
   }
 
   const handleSaveSelected = async () => {
-    const list = employees.filter((e) => selectedIds.has(e._id))
+    const list = visibleEmployees.filter((e) => selectedIds.has(e._id))
     // Apply toolbar values to selected first so save uses them
     const nextRows = { ...rows }
     for (const emp of list) {
@@ -445,7 +467,7 @@ export default function AttendanceLogPanel({ token }) {
   }
 
   const handleMarkAllPresent = async () => {
-    const ids = employees.map((e) => e._id)
+    const ids = visibleEmployees.map((e) => e._id)
     setSelectedIds(new Set(ids))
     const nextRows = { ...rows }
     for (const id of ids) {
@@ -458,26 +480,26 @@ export default function AttendanceLogPanel({ token }) {
     }
     setBulkStatus('present')
     setRows(nextRows)
-    await saveEmployees(employees, nextRows)
+    await saveEmployees(visibleEmployees, nextRows)
   }
 
   const counts = useMemo(() => {
-    const values = Object.values(rows)
+    const values = visibleEmployees.map((emp) => rows[emp._id] || { status: 'absent' })
     return {
       present: values.filter((r) => r.status === 'present').length,
       absent: values.filter((r) => r.status === 'absent').length,
       leave: values.filter((r) => r.status === 'leave').length,
       late: values.filter((r) => r.status === 'late').length,
     }
-  }, [rows])
+  }, [rows, visibleEmployees])
 
   const summaryCards = useMemo(() => ([
-    { label: t('totalEmployees'), value: employees.length, icon: IconUsers },
+    { label: t('totalEmployees'), value: visibleEmployees.length, icon: IconUsers },
     { label: t('present'), value: counts.present, icon: IconCheck },
     { label: t('absent'), value: counts.absent, icon: IconX },
     { label: t('onLeave'), value: counts.leave, icon: IconLeave },
     { label: t('late'), value: counts.late, icon: IconClock },
-  ]), [t, employees.length, counts])
+  ]), [t, visibleEmployees.length, counts])
 
   const busy = bulkSaving || savingId !== null
   const markDisabled = busy || !canMarkAttendance || !hrWritable
@@ -496,6 +518,20 @@ export default function AttendanceLogPanel({ token }) {
           className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm"
           style={{ padding: '0.75rem 1rem' }}
         >
+          <div className="relative w-full max-w-[280px] shrink-0">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+              <IconSearch />
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('searchNameIdCode')}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-[color:var(--brand-primary)] focus:ring-2 focus:ring-[color:var(--brand-primary)]/20"
+              style={{ paddingLeft: '2.25rem', paddingRight: '0.75rem' }}
+              aria-label={t('searchNameIdCode')}
+            />
+          </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <IconCalendar className="h-4 w-4 shrink-0 text-slate-400" />
             {t('year')}
@@ -570,7 +606,7 @@ export default function AttendanceLogPanel({ token }) {
       )}
 
       {/* Summary cards */}
-      {!loading && employees.length > 0 && (
+      {!loading && visibleEmployees.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {summaryCards.map((card) => (
             <SummaryCard
@@ -584,7 +620,7 @@ export default function AttendanceLogPanel({ token }) {
       )}
 
       {/* Bulk attendance toolbar */}
-      {!loading && employees.length > 0 && (
+      {!loading && visibleEmployees.length > 0 && (
         <div
           className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white shadow-sm lg:flex-row lg:flex-wrap lg:items-center"
           style={{ padding: '0.875rem 1rem' }}
@@ -702,6 +738,11 @@ export default function AttendanceLogPanel({ token }) {
           <p className="font-semibold text-slate-800">{t('noEmployeesToMark')}</p>
           <p className="text-sm text-slate-500" style={{ marginTop: '0.25rem' }}>{t('addEmployeesFirst')}</p>
         </div>
+      ) : visibleEmployees.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center shadow-sm">
+          <p className="font-semibold text-slate-800">{t('noEmployeesToMark')}</p>
+          <p className="text-sm text-slate-500" style={{ marginTop: '0.25rem' }}>{t('searchNameIdCode')}</p>
+        </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
@@ -728,7 +769,7 @@ export default function AttendanceLogPanel({ token }) {
                 </tr>
               </thead>
               <tbody>
-                {employees.map((emp) => {
+                {visibleEmployees.map((emp) => {
                   const row = rows[emp._id] || { status: 'absent', checkIn: '', checkOut: '' }
                   const statusColor = STATUS_DOT[row.status] || '#64748B'
                   const checked = selectedIds.has(emp._id)
