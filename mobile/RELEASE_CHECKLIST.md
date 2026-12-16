@@ -16,7 +16,7 @@ npm run setup:mobile-github-secrets -- --print-instructions
 # 3. Push secrets from local cert files (requires gh auth login)
 node scripts/setup-mobile-github-secrets.mjs \
   --p12-path ./loopc-bcs-distribution.p12 \
-  --profile-path ./LoopC_BCS_App_Store.mobileprovision \
+  --profile-path ./LoopC.mobileprovision \
   --p8-path ./AuthKey_XXXXX.p8 \
   --keystore-path ./upload-keystore.jks \
   --google-services-path ./google-services.json
@@ -88,7 +88,7 @@ Provision locally, then push:
 npm run setup:mobile-github-secrets -- --print-instructions
 node scripts/setup-mobile-github-secrets.mjs \
   --p12-path ./loopc-bcs-distribution.p12 \
-  --profile-path ./LoopC_BCS_App_Store.mobileprovision \
+  --profile-path ./LoopC.mobileprovision \
   --p8-path ./AuthKey_XXXXX.p8 \
   --keystore-path ./upload-keystore.jks
 # google-services already in GitHub — omit --google-services-path unless rotating
@@ -103,7 +103,7 @@ Guide: [docs/MOBILE-IOS-GITHUB-BUILD.md](../../docs/MOBILE-IOS-GITHUB-BUILD.md)
 - [ ] App Store Connect app exists — bundle ID `com.loopc.bcs`, name **LoopC BCS**
 - [ ] GitHub secrets: `APPLE_TEAM_ID`, `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `BUILD_PROVISION_PROFILE_BASE64`, `KEYCHAIN_PASSWORD`, App Store Connect API key trio  
   Run `npm run check:mobile-release-secrets` from repo root to see which are missing.
-- [ ] Provisioning profile name **`LoopC BCS App Store`** (matches `scripts/ios-export-options.plist`)
+- [ ] Provisioning profile name **`LoopC`** (matches `scripts/ios-export-options.plist`)
 - [ ] Actions → **Mobile iOS (GitHub macOS)** → Run workflow (~20–40 min)
 - [ ] TestFlight: internal testers, then MG / CG / LoopC login on device
 

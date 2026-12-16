@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EXPECTED_BUNDLE_ID = 'com.loopc.bcs'
 const EXPECTED_SCHEME = 'loopcbcs'
 const EXPECTED_APP_NAME = 'LoopC BCS'
-const EXPECTED_PROFILE_NAME = 'LoopC BCS App Store'
+const EXPECTED_PROFILE_NAME = 'LoopC'
 
 function read(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8')

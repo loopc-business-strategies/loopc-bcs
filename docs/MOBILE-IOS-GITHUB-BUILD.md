@@ -14,7 +14,7 @@ Do these **in order** before running the workflow:
 
 - [ ] **1. App Store Connect** — Create app with bundle ID **`com.loopc.bcs`** (name: LoopC BCS)
 - [ ] **2. Distribution certificate** — Create `.p12` (OpenSSL on Windows — section below)
-- [ ] **3. Provisioning profile** — App Store profile named **`LoopC BCS App Store`** for `com.loopc.bcs`
+- [ ] **3. Provisioning profile** — App Store profile named **`LoopC`** for `com.loopc.bcs`
 - [ ] **4. App Store Connect API key** — Download `.p8`, note Key ID + Issuer ID
 - [ ] **5. GitHub secrets** — Add all 8 secrets from the table below (repo Settings → Secrets → Actions)  
   Verify: `npm run check:mobile-release-secrets` (from repo root; needs `gh auth login`)  
@@ -83,8 +83,8 @@ Keep `loopc-bcs-distribution.p12` and its password safe. **Do not commit** to gi
 2. **App Store Connect** (distribution)  
 3. App ID: `com.loopc.bcs`  
 4. Select your **Apple Distribution** certificate  
-5. Name profile: **`LoopC BCS App Store`** (must match [`mobile/scripts/ios-export-options.plist`](../mobile/scripts/ios-export-options.plist))  
-6. Download `LoopC_BCS_App_Store.mobileprovision` (name may vary; rename content is fine)
+5. Name profile: **`LoopC`** (must match [`mobile/scripts/ios-export-options.plist`](../mobile/scripts/ios-export-options.plist))  
+6. Download `LoopC.mobileprovision` (name may vary; rename content is fine)
 
 ### 4. App Store Connect API key (for TestFlight upload from CI)
 
@@ -137,7 +137,7 @@ Runs `expo prebuild`, `pod install`, `xcodebuild archive` + export.
 
 ### `mobile/scripts/ios-export-options.plist`
 
-Export method `app-store`, bundle `com.loopc.bcs`, profile name `LoopC BCS App Store`.
+Export method `app-store`, bundle `com.loopc.bcs`, profile name `LoopC`.
 
 ---
 
@@ -171,7 +171,7 @@ Export method `app-store`, bundle `com.loopc.bcs`, profile name `LoopC BCS App S
 | Problem | Fix |
 |---------|-----|
 | `No signing certificate` | Re-check `BUILD_CERTIFICATE_BASE64` + `P12_PASSWORD` |
-| Provisioning profile mismatch | Profile name must be `LoopC BCS App Store` in portal and plist; bundle ID `com.loopc.bcs` |
+| Provisioning profile mismatch | Profile name must be `LoopC` in portal and plist; bundle ID `com.loopc.bcs` |
 | `pod install` fails | Re-run workflow; macOS runner network glitch |
 | TestFlight upload fails | Verify API key has App Manager role; app record exists in ASC |
 | Expo credits | Not used — this path ignores EAS entirely |

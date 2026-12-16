@@ -11,7 +11,7 @@
   <key>provisioningProfiles</key>
   <dict>
     <key>com.loopc.bcs</key>
-    <string>LoopC BCS App Store</string>
+    <string>LoopC</string>
   </dict>
 </dict>
 </plist>

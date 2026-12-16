@@ -9,7 +9,7 @@
  *   node scripts/setup-mobile-github-secrets.mjs --from-env
  *   node scripts/setup-mobile-github-secrets.mjs \
  *     --p12-path ./loopc-bcs-distribution.p12 \
- *     --profile-path ./LoopC_BCS_App_Store.mobileprovision \
+ *     --profile-path ./LoopC.mobileprovision \
  *     --p8-path ./AuthKey_XXXXX.p8 \
  *     --keystore-path ./upload-keystore.jks \
  *     --google-services-path ./google-services.json
@@ -107,7 +107,7 @@ function printInstructions() {
   console.log('Mobile release secrets — where to do each step\n')
   console.log('1. Apple materials: docs/MOBILE-IOS-GITHUB-BUILD.md')
   console.log('   - App Store Connect app com.loopc.bcs')
-  console.log('   - Distribution .p12 + profile "LoopC BCS App Store" + API .p8 key')
+  console.log('   - Distribution .p12 + profile "LoopC" + API .p8 key')
   console.log('2. Android keystore: docs/MOBILE-ANDROID-LOCAL-BUILD.md (Signing section)')
   console.log('3. GitHub UI: https://github.com/' + REPO + '/settings/secrets/actions')
   console.log('4. Or run this script with file paths / --from-env\n')
