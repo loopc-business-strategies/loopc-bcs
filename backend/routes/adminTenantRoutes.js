@@ -28,7 +28,7 @@ router.get('/catalog', protect, restrictTo('super_admin'), requireLoopcPlatformA
       'Append portal URL to Railway CLIENT_URLS',
       'POST /api/auth/setup with company code (first admin)',
       'Run ERP seed scripts for the tenant',
-      'Give customer: portal URL + Nexa mobile company code',
+      'Give customer: portal URL + LoopC BCS mobile company code',
     ],
   })
 })

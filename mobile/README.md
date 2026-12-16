@@ -1,14 +1,14 @@
-# Nexa Mobile
+# LoopC BCS Mobile
 
-Multi-tenant companion app (iOS / Android) for the Nexa ops-dashboard platform. One app — customers log in with **company code + username + password**.
+Multi-tenant companion app (iOS / Android) for **LoopC BCS** (Business Control System). One app — customers log in with **company code + username + password**.
 
-**Display name:** The app is branded **Nexa** (`mobile/appName.cjs` → `app.config.ts` → Android `strings.xml`). Push notification titles use the same name via `backend/config/mobileApp.js`. If Firebase or Expo still show “Nexa MG”, rename the **project display name** and Android **app nickname** in [Firebase Console](https://console.firebase.google.com/) and optionally on [expo.dev](https://expo.dev). **Reinstall** a new APK/AAB so the home-screen label updates on device.
+**Display name:** The app is branded **LoopC BCS** (`mobile/appName.cjs` → `app.config.ts` → Android `strings.xml`). Push notification titles use the same name via `backend/config/mobileApp.js`. If Firebase or Expo still show “Nexa” / “Nexa MG”, rename the **project display name** and Android **app nickname** in [Firebase Console](https://console.firebase.google.com/) and optionally on [expo.dev](https://expo.dev). **Reinstall** a new APK/AAB so the home-screen label updates on device.
 
 ### App name vs Android package (Expo Credentials)
 
 | User-visible | Internal (users never see this) |
 |--------------|-----------------------------------|
-| App name **Nexa** on home screen, login, push | Package **`com.loopc.nexa`** on [expo.dev → Credentials](https://expo.dev) |
+| App name **LoopC BCS** on home screen, login, push | Package **`com.loopc.nexa`** on [expo.dev → Credentials](https://expo.dev) |
 
 - **Use** the Expo/Play/Firebase credential identity `com.loopc.nexa` for new Android release builds.
 - Existing APKs installed with the old package `com.loopc.mg.ops` are a different Android app. Uninstall the old app or install the new one side by side during migration.

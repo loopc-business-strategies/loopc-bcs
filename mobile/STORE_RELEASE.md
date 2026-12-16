@@ -1,4 +1,4 @@
-# Nexa Mobile — App Store & Play Store
+# LoopC BCS Mobile — App Store & Play Store
 
 **Release checklist (recommended):** [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) and [store/STORE_METADATA.md](./store/STORE_METADATA.md).
 
@@ -78,7 +78,7 @@ EAS manages signing credentials on first run (follow prompts, or use `eas creden
 ### Step 3 — Submit to stores
 
 1. Create app listings:
-   - **Google Play:** app name `Nexa`, package `com.loopc.nexa`
+   - **Google Play:** app name `LoopC BCS`, package `com.loopc.nexa`
    - **App Store Connect:** bundle ID `com.loopc.nexa`
 
 2. Update `mobile/eas.json` → `submit.production.ios` with your Apple ID, ASC app ID, and team ID.
@@ -118,7 +118,7 @@ EXPO_TOKEN=your_token npm run build:production:android
 
 | | Value |
 |--|--------|
-| Name | Nexa |
+| Name | LoopC BCS |
 | Android package | `com.loopc.nexa` |
 | iOS bundle ID | `com.loopc.nexa` |
 | API | `https://api.loopcstrategies.com` |

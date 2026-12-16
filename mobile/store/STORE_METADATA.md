@@ -1,4 +1,4 @@
-# Store listing metadata (Nexa)
+# Store listing metadata (LoopC BCS)
 
 Copy fields into **App Store Connect** and **Google Play Console**. Keep URLs and support contact current.
 
@@ -6,7 +6,8 @@ Copy fields into **App Store Connect** and **Google Play Console**. Keep URLs an
 
 | Field | Value |
 |-------|--------|
-| App name (user-visible) | Nexa |
+| App name (user-visible) | LoopC BCS |
+| Full product name | LoopC Business Control System |
 | iOS bundle ID | `com.loopc.nexa` |
 | Android package | `com.loopc.nexa` |
 | Primary category | Business |
@@ -14,11 +15,11 @@ Copy fields into **App Store Connect** and **Google Play Console**. Keep URLs an
 
 ## Short description (Play, ~80 chars)
 
-Nexa — multi-tenant ops dashboard for metal trading, ERP, and team chat.
+LoopC BCS — Business Control System for metal trading, ERP, and team chat.
 
 ## Description (template)
 
-Nexa is the mobile companion for LoopC NexaOps. Authorized users sign in with company code, username, and password to access tenant-specific operations data on the go.
+LoopC BCS (Business Control System) is the mobile companion for the LoopC BCS web portal. Authorized users sign in with company code, username, and password to access tenant-specific operations data on the go.
 
 **Features**
 
@@ -30,10 +31,10 @@ Nexa is the mobile companion for LoopC NexaOps. Authorized users sign in with co
 
 **Requirements**
 
-- Active NexaOps account issued by your organization
-- Internet connection to the Nexa API
+- Active LoopC BCS account issued by your organization
+- Internet connection to the LoopC BCS API
 
-Support: contact your NexaOps administrator or LoopC Business Strategies.
+Support: contact your LoopC BCS administrator or LoopC Business Strategies.
 
 ## URLs
 

@@ -10,7 +10,7 @@ export const TRANSACTION_TYPE_CHIPS: { chip: string; apiType: string; label: str
   { chip: 'metal_payment', apiType: 'metal_payment', label: 'metal_payment' },
 ]
 
-/** Nexa Transactions feed: cash/voucher/JV only — hide metal stock/loss movements. */
+/** Mobile Transactions feed: cash/voucher/JV only — hide metal stock/loss movements. */
 export const NEXA_HIDDEN_TRANSACTION_TYPES = new Set([
   'metal_transfer',
   'metal_payment',

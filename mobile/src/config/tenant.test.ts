@@ -41,7 +41,7 @@ function jwtWithCompany(company: string) {
   return `header.${payload}.signature`
 }
 
-describe('tenant config (Nexa mobile API / tenant)', () => {
+describe('tenant config (LoopC BCS mobile API / tenant)', () => {
   beforeEach(() => {
     vi.resetModules()
     mockState.extra = {}

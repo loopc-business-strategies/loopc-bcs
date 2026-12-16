@@ -105,7 +105,7 @@ describe('Notifications routes', () => {
     })
     await new Promise((r) => setTimeout(r, 20))
     await persistUserNotification(TEST_TENANT, user._id, 'report_digest', {
-      title: 'Nexa report',
+      title: 'LoopC BCS report',
       message: 'Newer digest body',
     })
 

@@ -24,7 +24,7 @@ function requireTenant(req, res) {
   return tenant
 }
 
-/** Inbox for Nexa/web bell — newest first. */
+/** Inbox for mobile/web bell — newest first. */
 router.get('/', protect, async (req, res) => {
   try {
     const tenant = requireTenant(req, res)

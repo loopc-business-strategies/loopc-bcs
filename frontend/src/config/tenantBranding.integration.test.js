@@ -72,7 +72,7 @@ describe('tenant branding integration', () => {
   })
 
   test('applyTenantDocumentMeta sets MG title and square favicon mark', () => {
-    document.title = 'Ops Dashboard'
+    document.title = 'LoopC BCS'
     let icon = document.querySelector("link[rel='icon']")
     if (!icon) {
       icon = document.createElement('link')
@@ -96,7 +96,7 @@ describe('tenant branding integration', () => {
   })
 
   test('applyTenantDocumentMeta sets Venus Bullion title and favicon', () => {
-    document.title = 'Ops Dashboard'
+    document.title = 'LoopC BCS'
     let icon = document.querySelector("link[rel='icon']")
     if (!icon) {
       icon = document.createElement('link')
@@ -115,7 +115,7 @@ describe('tenant branding integration', () => {
     expect(next?.getAttribute('href')).toBe('/logos/vb-logo.png')
     expect(next?.getAttribute('type')).toBe('image/png')
     restore()
-    expect(document.title).toBe('Ops Dashboard')
+    expect(document.title).toBe('LoopC BCS')
   })
 
   test('applies MG orange, CG green, LoopC blue, and VB black/gold tenant palettes', () => {

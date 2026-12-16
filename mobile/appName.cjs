@@ -1,2 +1,2 @@
-/** Keep in sync with mobile branding appName. */
-module.exports = { APP_NAME: 'Nexa' }
+/** Keep in sync with `backend/config/mobileApp.js` → `MOBILE_APP_NAME`. */
+module.exports = { APP_NAME: 'LoopC BCS' }

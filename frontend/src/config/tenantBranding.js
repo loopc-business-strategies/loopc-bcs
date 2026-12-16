@@ -183,7 +183,7 @@ function faviconMimeType(href) {
 export function applyTenantDocumentMeta(branding = {}) {
   if (typeof document === 'undefined') return () => {}
 
-  const title = String(branding.displayName || '').trim() || 'Ops Dashboard'
+  const title = String(branding.displayName || '').trim() || 'LoopC BCS'
   const faviconHref = String(
     branding.favicon || branding.logoImage || branding.logoUrl || '/favicon.svg',
   ).trim() || '/favicon.svg'

@@ -121,7 +121,7 @@ async function verifyPortalHost(host) {
   const url = `https://${host}/login`
   const response = await fetchWithTimeout(url, { headers: vercelProtectionHeaders() })
   const body = await response.text()
-  const hasAppShell = /id="root"/i.test(body) || /<title>\s*Ops Dashboard\s*<\/title>/i.test(body)
+  const hasAppShell = /id="root"/i.test(body) || /<title>\s*(LoopC BCS|Ops Dashboard)\s*<\/title>/i.test(body)
   if (!response.ok || !hasAppShell) {
     if (response.status === 401 && isVercelPreviewHost(host) && !SMOKE_VERCEL_PROTECTION_BYPASS) {
       throw new Error(

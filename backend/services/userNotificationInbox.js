@@ -84,7 +84,7 @@ async function persistUserNotification(tenantKey, userId, type, data = {}) {
     data: sanitizeData(data),
   })
 
-  // Gold price alerts are status updates — keep only the newest row in the web/Nexa inbox.
+  // Gold price alerts are status updates — keep only the newest row in the web/mobile inbox.
   if (notifType === 'gold_price_alert' && doc?._id) {
     await Model.deleteMany({
       userId: uid,

@@ -98,8 +98,8 @@ function isGoldPriceBellItem(item) {
   const title = String(item.title || '').trim()
   const msg = String(item.msg || '').trim()
   if (/^gold price alert$/i.test(title)) return true
-  // Legacy rows were stored as title "Nexa" + body "Gold …" via buildCopy fallback.
-  if (/^nexa$/i.test(title) && /^gold\b/i.test(msg)) return true
+  // Legacy rows used app-name fallback titles (Nexa / LoopC BCS) + body "Gold …".
+  if (/^(nexa|loopc bcs)$/i.test(title) && /^gold\b/i.test(msg)) return true
   return false
 }
 

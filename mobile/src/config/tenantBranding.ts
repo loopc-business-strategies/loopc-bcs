@@ -22,7 +22,7 @@ export type MobileTenantBranding = {
   }
 }
 
-const APP_NAME = 'Nexa'
+const { APP_NAME } = require('../../appName.cjs') as { APP_NAME: string }
 
 const mobileBrandingByKey: Record<string, MobileTenantBranding> = {
   mg: {

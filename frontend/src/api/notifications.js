@@ -26,7 +26,7 @@ export async function sendReportDigest() {
   return res.data
 }
 
-/** Persisted inbox for web/Nexa bell — newest first. */
+/** Persisted inbox for web/mobile bell — newest first. */
 export async function fetchNotificationsInbox(limit = 50) {
   const res = await axios.get(apiUrl('/api/notifications'), {
     ...cfg(),

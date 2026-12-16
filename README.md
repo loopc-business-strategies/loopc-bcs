@@ -1,6 +1,9 @@
-# Ops Dashboard
+# LoopC BCS (Business Control System)
 
-Multi-tenant operations and ERP platform for mg, cg, loopc, and vb (Venus Bullions) companies.
+Multi-tenant Business Control System for mg, cg, loopc, and vb (Venus Bullions) companies.
+
+Product short name: **LoopC BCS**. Full name: **LoopC Business Control System**.  
+(Web portal and mobile app share this product name. Repository folder names may still say `ops-dashboard` / `nexa`.)
 
 ## Deployment Docs
 

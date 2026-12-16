@@ -1,13 +1,13 @@
-# Nexa customer onboarding — subdomain portal
+# LoopC BCS customer onboarding — subdomain portal
 
-Checklist for provisioning a new B2B customer on Nexa (web portal + mobile app). Each company gets an isolated MongoDB database and a subdomain portal.
+Checklist for provisioning a new B2B customer on **LoopC BCS** (web portal + mobile app). Each company gets an isolated MongoDB database and a subdomain portal.
 
 ## What the customer receives
 
 | Item | Example |
 |------|---------|
 | Web portal | `https://acme.loopcstrategies.com` |
-| Mobile app | **Nexa** (App Store / Play Store) |
+| Mobile app | **LoopC BCS** (App Store / Play Store) |
 | Company code (mobile login) | `acme` |
 | First admin | Username + password you create in setup |
 
@@ -119,9 +119,9 @@ Verify in the portal: ERP → Accounts, Currencies, Settings load without errors
 
 ---
 
-## 7. Mobile (Nexa app)
+## 7. Mobile (LoopC BCS app)
 
-1. Customer installs **Nexa** from the store.
+1. Customer installs **LoopC BCS** from the store.
 2. Login screen:
    - **Company code:** `acme`
    - **Username / password:** as provisioned above

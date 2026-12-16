@@ -1,4 +1,4 @@
-# Nexa mobile — release checklist
+# LoopC BCS mobile — release checklist
 
 Use this before every **App Store / Play Store** submission or **TestFlight** drop. Automated gates run in CI; manual steps are yours.
 
@@ -100,7 +100,7 @@ npm run check:mobile-release-secrets
 Workflow: [`.github/workflows/mobile-ios-testflight.yml`](../../.github/workflows/mobile-ios-testflight.yml)  
 Guide: [docs/MOBILE-IOS-GITHUB-BUILD.md](../../docs/MOBILE-IOS-GITHUB-BUILD.md)
 
-- [ ] App Store Connect app exists — bundle ID `com.loopc.nexa`, name **Nexa**
+- [ ] App Store Connect app exists — bundle ID `com.loopc.nexa`, name **LoopC BCS**
 - [ ] GitHub secrets: `APPLE_TEAM_ID`, `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `BUILD_PROVISION_PROFILE_BASE64`, `KEYCHAIN_PASSWORD`, App Store Connect API key trio  
   Run `npm run check:mobile-release-secrets` from repo root to see which are missing.
 - [ ] Provisioning profile name **`Nexa App Store`** (matches `scripts/ios-export-options.plist`)

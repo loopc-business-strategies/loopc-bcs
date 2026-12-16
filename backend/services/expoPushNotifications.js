@@ -61,7 +61,7 @@ function buildCopy(type, data = {}) {
       const title = buildVoucherNotificationTitle(type, data.type).slice(0, MAX_TITLE)
       return { title, body: msg.slice(0, MAX_BODY) }
     }
-    // Typed alerts with a message must keep their real titles (not fall through to "Nexa").
+    // Typed alerts with a message must keep their real titles (not fall through to the app name).
     if (String(type || '') === 'gold_price_alert') {
       const pushTitle = String(data.pushTitle || '').trim()
       const pushBody = String(data.pushBody || '').trim()

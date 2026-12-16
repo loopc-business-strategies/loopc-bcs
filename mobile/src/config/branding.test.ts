@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { APP_NAME, getTenantBranding } from './branding'
 
 describe('mobile branding', () => {
-  it('uses Nexa as the mobile app display name', () => {
-    expect(APP_NAME).toBe('Nexa')
-    expect(getTenantBranding('mg').appName).toBe('Nexa')
-    expect(getTenantBranding('cg').appName).toBe('Nexa')
-    expect(getTenantBranding('loopc').appName).toBe('Nexa')
+  it('uses LoopC BCS as the mobile app display name', () => {
+    expect(APP_NAME).toBe('LoopC BCS')
+    expect(getTenantBranding('mg').appName).toBe('LoopC BCS')
+    expect(getTenantBranding('cg').appName).toBe('LoopC BCS')
+    expect(getTenantBranding('loopc').appName).toBe('LoopC BCS')
   })
 
   it('returns tenant-specific branding by company code', () => {

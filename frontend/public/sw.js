@@ -1,5 +1,5 @@
 /* eslint-disable no-undef */
-// Service worker for Web Push (Ops Dashboard). Served from site root.
+// Service worker for Web Push (LoopC BCS). Served from site root.
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -10,7 +10,7 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Ops Dashboard', body: 'New activity', url: '/dashboard' }
+  let payload = { title: 'LoopC BCS', body: 'New activity', url: '/dashboard' }
   try {
     const text = event.data?.text()
     if (text) {
@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
   } catch {
     // keep defaults
   }
-  const title = String(payload.title || 'Ops Dashboard').slice(0, 120)
+  const title = String(payload.title || 'LoopC BCS').slice(0, 120)
   const body = String(payload.body || '').slice(0, 500)
   const url = String(payload.url || '/dashboard')
   const options = {
