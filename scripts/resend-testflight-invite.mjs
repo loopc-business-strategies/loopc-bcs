@@ -114,7 +114,7 @@ async function main() {
   const listOnly = hasFlag('list')
   const env = readAscEnv()
   const isBcs = appKey === 'bcs' || appKey === 'loopc-bcs' || appKey === 'nexa'
-  const appId = isBcs ? env.nexaAscAppId : env.mgFloorAscAppId
+  const appId = isBcs ? (env.bcsAscAppId || env.nexaAscAppId) : env.mgFloorAscAppId
   const appLabel = isBcs ? 'LoopC BCS' : 'MG Floor'
   if (!appId) throw new Error(`Unknown app ${appKey}`)
 
