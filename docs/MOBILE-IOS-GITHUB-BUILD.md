@@ -1,4 +1,4 @@
-# Nexa iOS — build on GitHub Actions (no Mac, no Expo credits)
+# LoopC BCS iOS — build on GitHub Actions (no Mac, no Expo credits)
 
 Use this when you have **Windows**, an **iPhone**, an **Apple Developer account**, and **zero Expo EAS credits**. GitHub’s **macOS runners** compile the app; you install via **TestFlight**.
 
@@ -12,16 +12,16 @@ Release checklist: [`mobile/RELEASE_CHECKLIST.md`](../mobile/RELEASE_CHECKLIST.m
 
 Do these **in order** before running the workflow:
 
-- [ ] **1. App Store Connect** — Create app with bundle ID **`com.loopc.nexa`** (name: Nexa)
+- [ ] **1. App Store Connect** — Create app with bundle ID **`com.loopc.bcs`** (name: LoopC BCS)
 - [ ] **2. Distribution certificate** — Create `.p12` (OpenSSL on Windows — section below)
-- [ ] **3. Provisioning profile** — App Store profile named **`Nexa App Store`** for `com.loopc.nexa`
+- [ ] **3. Provisioning profile** — App Store profile named **`LoopC BCS App Store`** for `com.loopc.bcs`
 - [ ] **4. App Store Connect API key** — Download `.p8`, note Key ID + Issuer ID
 - [ ] **5. GitHub secrets** — Add all 8 secrets from the table below (repo Settings → Secrets → Actions)  
   Verify: `npm run check:mobile-release-secrets` (from repo root; needs `gh auth login`)  
   Push from files/env: `npm run setup:mobile-github-secrets -- --print-instructions`
 - [ ] **6. Push / merge** this repo so the workflow file is on `main`
 - [ ] **7. Run workflow** — GitHub → Actions → **Mobile iOS (GitHub macOS)** → Run workflow (~20–40 min)
-- [ ] **8. iPhone** — Install **TestFlight** → accept invite → install Nexa → test MG / CG / LoopC login
+- [ ] **8. iPhone** — Install **TestFlight** → accept invite → install LoopC BCS → test MG / CG / LoopC login
 
 ---
 
@@ -45,7 +45,7 @@ sequenceDiagram
 | 1 | Apple Developer web | Certificates + App Store profile + API key |
 | 2 | GitHub repo secrets | Store signing + upload credentials |
 | 3 | GitHub Actions | Build IPA on cloud Mac (~20–40 min) |
-| 4 | iPhone | TestFlight → install Nexa |
+| 4 | iPhone | TestFlight → install LoopC BCS |
 
 **Costs:** Apple Developer $99/yr. GitHub Actions macOS minutes (10× multiplier on free plans). **No Expo credits.**
 
@@ -56,8 +56,8 @@ sequenceDiagram
 ### 1. App Store Connect app
 
 1. [App Store Connect](https://appstoreconnect.apple.com) → **Apps** → **+** → New App  
-2. **Bundle ID:** `com.loopc.nexa` (must match [`mobile/app.config.ts`](../mobile/app.config.ts))  
-3. **Name:** Nexa  
+2. **Bundle ID:** `com.loopc.bcs` (must match [`mobile/app.config.ts`](../mobile/app.config.ts))  
+3. **Name:** LoopC BCS  
 
 ### 2. Distribution certificate (.p12) — from Windows (no Mac)
 
@@ -65,26 +65,26 @@ You can create a certificate without Xcode:
 
 ```powershell
 # 1. Generate private key + CSR (run in a folder you control)
-openssl genrsa -out nexa-ios.key 2048
-openssl req -new -key nexa-ios.key -out nexa-ios.csr -subj "/CN=Nexa Distribution/O=Your Company/C=US"
+openssl genrsa -out loopc-bcs-ios.key 2048
+openssl req -new -key loopc-bcs-ios.key -out loopc-bcs-ios.csr -subj "/CN=LoopC BCS Distribution/O=Your Company/C=US"
 
-# 2. Apple Developer → Certificates → + → Apple Distribution → upload nexa-ios.csr → download distribution.cer
+# 2. Apple Developer → Certificates → + → Apple Distribution → upload loopc-bcs-ios.csr → download distribution.cer
 
 # 3. Convert to .p12 (set a strong password — you will store it in GitHub secrets)
 openssl x509 -inform DER -in distribution.cer -out distribution.pem
-openssl pkcs12 -export -out nexa-distribution.p12 -inkey nexa-ios.key -in distribution.pem
+openssl pkcs12 -export -out loopc-bcs-distribution.p12 -inkey loopc-bcs-ios.key -in distribution.pem
 ```
 
-Keep `nexa-distribution.p12` and its password safe. **Do not commit** to git.
+Keep `loopc-bcs-distribution.p12` and its password safe. **Do not commit** to git.
 
 ### 3. App Store provisioning profile
 
 1. [Developer portal](https://developer.apple.com/account/resources/profiles/list) → **Profiles** → **+**  
 2. **App Store Connect** (distribution)  
-3. App ID: `com.loopc.nexa`  
+3. App ID: `com.loopc.bcs`  
 4. Select your **Apple Distribution** certificate  
-5. Name profile: **`Nexa App Store`** (must match [`mobile/scripts/ios-export-options.plist`](../mobile/scripts/ios-export-options.plist))  
-6. Download `Nexa_App_Store.mobileprovision` (name may vary; rename content is fine)
+5. Name profile: **`LoopC BCS App Store`** (must match [`mobile/scripts/ios-export-options.plist`](../mobile/scripts/ios-export-options.plist))  
+6. Download `LoopC_BCS_App_Store.mobileprovision` (name may vary; rename content is fine)
 
 ### 4. App Store Connect API key (for TestFlight upload from CI)
 
@@ -102,8 +102,8 @@ Repo → **Settings** → **Secrets and variables** → **Actions** → **New re
 | Secret | Value |
 |--------|--------|
 | `APPLE_TEAM_ID` | 10-character Team ID (Membership details in Apple Developer) |
-| `IOS_BUNDLE_ID` | `com.loopc.nexa` |
-| `BUILD_CERTIFICATE_BASE64` | Base64 of `.p12`: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("nexa-distribution.p12"))` in PowerShell |
+| `IOS_BUNDLE_ID` | `com.loopc.bcs` |
+| `BUILD_CERTIFICATE_BASE64` | Base64 of `.p12`: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("loopc-bcs-distribution.p12"))` in PowerShell |
 | `P12_PASSWORD` | Password you set when exporting `.p12` |
 | `BUILD_PROVISION_PROFILE_BASE64` | Base64 of `.mobileprovision` file |
 | `KEYCHAIN_PASSWORD` | Any random string (e.g. `ci-keychain-2026`) — temp CI keychain only |
@@ -137,7 +137,7 @@ Runs `expo prebuild`, `pod install`, `xcodebuild archive` + export.
 
 ### `mobile/scripts/ios-export-options.plist`
 
-Export method `app-store`, bundle `com.loopc.nexa`, profile name `Nexa App Store`.
+Export method `app-store`, bundle `com.loopc.bcs`, profile name `LoopC BCS App Store`.
 
 ---
 
@@ -146,14 +146,14 @@ Export method `app-store`, bundle `com.loopc.nexa`, profile name `Nexa App Store
 1. Push `main` with workflow files merged  
 2. GitHub → **Actions** → **Mobile iOS (GitHub macOS)** → **Run workflow**  
 3. Wait for green check (~20–40 minutes first time)  
-4. **Artifacts:** download `nexa-ios-ipa` if you skipped TestFlight upload  
+4. **Artifacts:** download `loopc-bcs-ios-ipa` if you skipped TestFlight upload  
 5. **TestFlight:** App Store Connect → your app → **TestFlight** → add internal testers → open **TestFlight** on iPhone → install  
 
 ### First TestFlight install on iPhone
 
 1. Install **TestFlight** from App Store  
 2. Accept email invite or open public link from App Store Connect  
-3. Install **Nexa**  
+3. Install **LoopC BCS**  
 4. Test: login **CG** / **MG** / **LoopC**, logout between tenants, Home metal rates, push  
 
 ---
@@ -171,7 +171,7 @@ Export method `app-store`, bundle `com.loopc.nexa`, profile name `Nexa App Store
 | Problem | Fix |
 |---------|-----|
 | `No signing certificate` | Re-check `BUILD_CERTIFICATE_BASE64` + `P12_PASSWORD` |
-| Provisioning profile mismatch | Profile name must be `Nexa App Store` in portal and plist; bundle ID `com.loopc.nexa` |
+| Provisioning profile mismatch | Profile name must be `LoopC BCS App Store` in portal and plist; bundle ID `com.loopc.bcs` |
 | `pod install` fails | Re-run workflow; macOS runner network glitch |
 | TestFlight upload fails | Verify API key has App Manager role; app record exists in ASC |
 | Expo credits | Not used — this path ignores EAS entirely |

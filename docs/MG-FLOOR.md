@@ -8,7 +8,7 @@ Factory-floor production system for **Modern Gold (MG)** only.
 |------|------|
 | `mg-floor/` | Expo React Native app (phone + tablet) |
 | `backend/routes/mgFloor.js` | MG-locked API facade over Production Control |
-| `mobile/` | **Nexa — do not modify for MG Floor** |
+| `mobile/` | **LoopC BCS — do not modify for MG Floor** |
 
 Local Android APK/AAB (no EAS): [MG-FLOOR-ANDROID-LOCAL-BUILD.md](./MG-FLOOR-ANDROID-LOCAL-BUILD.md).
 

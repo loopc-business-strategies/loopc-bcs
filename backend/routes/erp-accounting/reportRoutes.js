@@ -2005,7 +2005,7 @@ router.get('/reports/dashboard', protect, reportExportLimiter, async (req, res) 
     }
   })
 
-  /** Plant-wide floor production snapshot for Nexa Home Production card. */
+  /** Plant-wide floor production snapshot for LoopC BCS Home Production card. */
   router.get('/reports/production-summary', protect, reportExportLimiter, async (req, res) => {
     try {
       if (!canReadErpDashboardReport(req.user)) {

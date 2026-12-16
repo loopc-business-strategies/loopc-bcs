@@ -127,7 +127,7 @@ async function buildReportDigestText(tenant, preferences = {}) {
       }
     }
 
-    // Sales/receipts today intentionally omitted from Nexa push digest.
+    // Sales/receipts today intentionally omitted from LoopC BCS push digest.
 
     if (digest.includeBankCashBalance) {
       const cashBank = await ChartOfAccount.find({

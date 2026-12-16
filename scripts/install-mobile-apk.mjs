@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Install Nexa Android release APK on a connected device via ADB.
+ * Install LoopC BCS Android release APK on a connected device via ADB.
  * Usage: npm run mobile:install:apk [-- --path <apk>] [-- --serial <device-id>]
  */
 import { spawnSync } from 'node:child_process'

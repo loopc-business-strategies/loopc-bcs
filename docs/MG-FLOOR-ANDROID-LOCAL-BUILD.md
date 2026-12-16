@@ -2,7 +2,7 @@
 
 Use this path for **factory tablet APKs** and **Play Store AABs** without Expo Application Services.
 
-Related: [MG-FLOOR.md](./MG-FLOOR.md), Nexa equivalent [MOBILE-ANDROID-LOCAL-BUILD.md](./MOBILE-ANDROID-LOCAL-BUILD.md).
+Related: [MG-FLOOR.md](./MG-FLOOR.md), LoopC BCS equivalent [MOBILE-ANDROID-LOCAL-BUILD.md](./MOBILE-ANDROID-LOCAL-BUILD.md).
 
 ## Prerequisites
 

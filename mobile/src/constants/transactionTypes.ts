@@ -11,14 +11,14 @@ export const TRANSACTION_TYPE_CHIPS: { chip: string; apiType: string; label: str
 ]
 
 /** Mobile Transactions feed: cash/voucher/JV only — hide metal stock/loss movements. */
-export const NEXA_HIDDEN_TRANSACTION_TYPES = new Set([
+export const BCS_HIDDEN_TRANSACTION_TYPES = new Set([
   'metal_transfer',
   'metal_payment',
   'metal_receipt',
 ])
 
-export function isNexaVisibleTransactionType(apiType: string): boolean {
-  return !NEXA_HIDDEN_TRANSACTION_TYPES.has(String(apiType || '').trim().toLowerCase())
+export function isBcsVisibleTransactionType(apiType: string): boolean {
+  return !BCS_HIDDEN_TRANSACTION_TYPES.has(String(apiType || '').trim().toLowerCase())
 }
 
 export const TRANSACTION_STATUS_OPTIONS = [

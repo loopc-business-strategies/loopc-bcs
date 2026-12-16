@@ -27,7 +27,7 @@ const isWin = process.platform === 'win32'
 /** @type {Record<AppId, { label: string, packageDir: string, apkRel: string, winBuildCmd: string | null, npmBuild: string, typecheck: string | null, stagedName: string }>} */
 const APPS = {
   mobile: {
-    label: 'Nexa mobile',
+    label: 'LoopC BCS mobile',
     packageDir: 'mobile',
     apkRel: path.join('mobile', 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
     winBuildCmd: path.join('scripts', 'build-mobile-apk-subst-q.cmd'),

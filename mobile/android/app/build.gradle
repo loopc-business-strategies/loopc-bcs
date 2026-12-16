@@ -95,9 +95,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.loopc.nexa'
+    namespace 'com.loopc.bcs'
     defaultConfig {
-        applicationId 'com.loopc.nexa'
+        applicationId 'com.loopc.bcs'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3

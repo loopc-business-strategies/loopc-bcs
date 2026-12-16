@@ -2,7 +2,7 @@
 
 MG-only factory production mobile/tablet app for Modern Gold Jewelry Manufacturing.
 
-**Does not modify Nexa** (`mobile/`). This is a separate Expo app.
+**Does not modify LoopC BCS** (`mobile/`). This is a separate Expo app.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ MG Floor (Android phone/tablet)
 - No Mongo credentials in the app
 - Manual entry only: operators type Qty / Purity / Time and send each batch for Floor Manager approval (no scales, camera capture or XRF)
 - Operators submit under their admin-assigned floor department
-- Nexa (`mobile/`) must remain untouched
+- LoopC BCS (`mobile/`) must remain untouched
 
 See [docs/MG-FLOOR.md](../docs/MG-FLOOR.md) for the approval flow.
 

@@ -1,4 +1,4 @@
-# Mobile universal links (Nexa)
+# Mobile universal links (LoopC BCS)
 
 HTTPS links on **mg.loopcstrategies.com** can open the MG mobile app when configured.
 
@@ -7,7 +7,7 @@ HTTPS links on **mg.loopcstrategies.com** can open the MG mobile app when config
 | URL | Mobile destination |
 |-----|-------------------|
 | `https://mg.loopcstrategies.com/dashboard?tab=erp-enquiry&account=CODE` | ERP tab + account summary |
-| `nexaops://dashboard?tab=erp-enquiry&account=CODE` | Same (custom scheme; legacy `mgops://` is still accepted during migration) |
+| `loopcbcs://dashboard?tab=erp-enquiry&account=CODE` | Same (custom scheme; legacy `nexaops://` and `mgops://` still accepted during migration) |
 
 Parsing: `mobile/src/navigation/dashboardDeepLink.ts`  
 Routing: `mobile/src/navigation/useDeepLinkNavigation.ts`
@@ -32,4 +32,4 @@ After changing native config, run `npx expo prebuild` (or EAS build) so AndroidM
 
 1. Deploy web so `https://mg.loopcstrategies.com/.well-known/apple-app-site-association` returns JSON.
 2. Install release build on device.
-3. Open `https://mg.loopcstrategies.com/dashboard?tab=erp-enquiry&account=1000` in Safari/Chrome — should offer to open Nexa.
+3. Open `https://mg.loopcstrategies.com/dashboard?tab=erp-enquiry&account=1000` in Safari/Chrome — should offer to open LoopC BCS.

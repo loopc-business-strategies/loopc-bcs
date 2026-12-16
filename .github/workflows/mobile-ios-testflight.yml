@@ -24,7 +24,7 @@ jobs:
       EXPO_PUBLIC_API_URL: https://api.loopcstrategies.com
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
       SENTRY_DISABLE_NATIVE_DEBUG_UPLOAD: "true"
-      IOS_BUNDLE_ID: com.loopc.nexa
+      IOS_BUNDLE_ID: com.loopc.bcs
 
     steps:
       - name: Checkout
@@ -158,7 +158,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v6
         with:
-          name: nexa-ios-ipa
+          name: loopc-bcs-ios-ipa
           path: mobile/build/export/*.ipa
           if-no-files-found: error
 
@@ -166,7 +166,7 @@ jobs:
         if: ${{ inputs.upload_testflight }}
         uses: apple-actions/upload-testflight-build@v4
         with:
-          app-path: mobile/build/export/Nexa.ipa
+          app-path: mobile/build/export/LoopC_BCS.ipa
           issuer-id: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           api-key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           api-private-key: ${{ secrets.APP_STORE_CONNECT_API_KEY }}

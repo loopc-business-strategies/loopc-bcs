@@ -6,8 +6,12 @@
  */
 import http from 'node:http'
 
-const TARGET = (process.env.NEXA_PROXY_TARGET || 'https://api.loopcstrategies.com').replace(/\/$/, '')
-const PORT = Number(process.env.NEXA_PROXY_PORT || 8099)
+const TARGET = (
+  process.env.BCS_PROXY_TARGET ||
+  process.env.NEXA_PROXY_TARGET ||
+  'https://api.loopcstrategies.com'
+).replace(/\/$/, '')
+const PORT = Number(process.env.BCS_PROXY_PORT || process.env.NEXA_PROXY_PORT || 8099)
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '*'
@@ -55,5 +59,5 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Nexa CORS proxy listening on http://127.0.0.1:${PORT} → ${TARGET}`)
+  console.log(`LoopC BCS CORS proxy listening on http://127.0.0.1:${PORT} → ${TARGET}`)
 })

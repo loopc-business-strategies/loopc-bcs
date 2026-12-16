@@ -10,8 +10,8 @@
   <string>manual</string>
   <key>provisioningProfiles</key>
   <dict>
-    <key>com.loopc.nexa</key>
-    <string>Nexa App Store</string>
+    <key>com.loopc.bcs</key>
+    <string>LoopC BCS App Store</string>
   </dict>
 </dict>
 </plist>

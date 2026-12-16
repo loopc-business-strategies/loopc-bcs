@@ -33,15 +33,15 @@ const apiUrl = apiUrlFromEnv || PROD_API_URL
 
 const config: ExpoConfig = {
   name: APP_NAME,
-  slug: 'nexa-mg',
+  slug: 'loopc-bcs',
   version: APP_VERSION,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  scheme: 'nexaops',
+  scheme: 'loopcbcs',
   userInterfaceStyle: 'light',
   ios: {
     supportsTablet: true,
-    bundleIdentifier: 'com.loopc.nexa',
+    bundleIdentifier: 'com.loopc.bcs',
     // App Store / TestFlight require a monotonically increasing CFBundleVersion.
     buildNumber: String(process.env.IOS_BUILD_NUMBER || '10').trim() || '10',
     associatedDomains: PORTAL_HOSTS.map((host) => `applinks:${host}`),
@@ -50,7 +50,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: 'com.loopc.nexa',
+    package: 'com.loopc.bcs',
     adaptiveIcon: {
       backgroundColor: NATIVE_SHELL_BACKGROUND,
       foregroundImage: './assets/images/android-icon-foreground.png',

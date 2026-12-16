@@ -15,8 +15,8 @@ npm run setup:mobile-github-secrets -- --print-instructions
 
 # 3. Push secrets from local cert files (requires gh auth login)
 node scripts/setup-mobile-github-secrets.mjs \
-  --p12-path ./nexa-distribution.p12 \
-  --profile-path ./Nexa_App_Store.mobileprovision \
+  --p12-path ./loopc-bcs-distribution.p12 \
+  --profile-path ./LoopC_BCS_App_Store.mobileprovision \
   --p8-path ./AuthKey_XXXXX.p8 \
   --keystore-path ./upload-keystore.jks \
   --google-services-path ./google-services.json
@@ -36,7 +36,7 @@ Local dev: place `google-services.json` at `mobile/android/app/google-services.j
 | Check | Where |
 |-------|--------|
 | Typecheck + unit tests | CI job **Mobile TypeScript** |
-| Release identity (`com.loopc.nexa`, scheme `nexaops`, version sync) | `npm run check:release` in mobile |
+| Release identity (`com.loopc.bcs`, scheme `loopcbcs`, version sync) | `npm run check:release` in mobile |
 | Production API + web smoke | **Post-Deploy Tenant Smoke** on `main` |
 | Mobile JWT API smoke (login, chat, ERP, socket) | **Post-Deploy Tenant Smoke** → `smoke:mobile:api` |
 | Mobile JWT API smoke on staging | **Staging Smoke** on `staging` → `smoke:mobile:staging` |
@@ -87,8 +87,8 @@ Provision locally, then push:
 ```bash
 npm run setup:mobile-github-secrets -- --print-instructions
 node scripts/setup-mobile-github-secrets.mjs \
-  --p12-path ./nexa-distribution.p12 \
-  --profile-path ./Nexa_App_Store.mobileprovision \
+  --p12-path ./loopc-bcs-distribution.p12 \
+  --profile-path ./LoopC_BCS_App_Store.mobileprovision \
   --p8-path ./AuthKey_XXXXX.p8 \
   --keystore-path ./upload-keystore.jks
 # google-services already in GitHub — omit --google-services-path unless rotating
@@ -100,10 +100,10 @@ npm run check:mobile-release-secrets
 Workflow: [`.github/workflows/mobile-ios-testflight.yml`](../../.github/workflows/mobile-ios-testflight.yml)  
 Guide: [docs/MOBILE-IOS-GITHUB-BUILD.md](../../docs/MOBILE-IOS-GITHUB-BUILD.md)
 
-- [ ] App Store Connect app exists — bundle ID `com.loopc.nexa`, name **LoopC BCS**
+- [ ] App Store Connect app exists — bundle ID `com.loopc.bcs`, name **LoopC BCS**
 - [ ] GitHub secrets: `APPLE_TEAM_ID`, `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `BUILD_PROVISION_PROFILE_BASE64`, `KEYCHAIN_PASSWORD`, App Store Connect API key trio  
   Run `npm run check:mobile-release-secrets` from repo root to see which are missing.
-- [ ] Provisioning profile name **`Nexa App Store`** (matches `scripts/ios-export-options.plist`)
+- [ ] Provisioning profile name **`LoopC BCS App Store`** (matches `scripts/ios-export-options.plist`)
 - [ ] Actions → **Mobile iOS (GitHub macOS)** → Run workflow (~20–40 min)
 - [ ] TestFlight: internal testers, then MG / CG / LoopC login on device
 
@@ -114,7 +114,7 @@ Guide: [docs/MOBILE-ANDROID-LOCAL-BUILD.md](../../docs/MOBILE-ANDROID-LOCAL-BUIL
 
 - [ ] **Play upload:** `mobile/android/keystore.properties` + upload keystore (or GitHub secrets for CI signing — see workflow)
 - [ ] Build AAB: `npm run mobile:build:android:local:bundle` or run **Mobile Android bundle** workflow
-- [ ] Play Console: package `com.loopc.nexa`, upload AAB to internal track first
+- [ ] Play Console: package `com.loopc.bcs`, upload AAB to internal track first
 - [ ] FCM / push: [docs/MOBILE-ANDROID-PUSH-FCM.md](../../docs/MOBILE-ANDROID-PUSH-FCM.md) if notifications are in scope
 
 ## Post-release smoke (device)

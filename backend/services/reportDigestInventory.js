@@ -44,7 +44,7 @@ function metalRank(metal) {
 }
 
 /**
- * Same product set / metal grouping idea as Nexa Home Inventory Report.
+ * Same product set / metal grouping idea as LoopC BCS Home Inventory Report.
  * Returns non-zero metal totals sorted by preferred metal order.
  */
 function summarizeInventoryByMetal(products = []) {

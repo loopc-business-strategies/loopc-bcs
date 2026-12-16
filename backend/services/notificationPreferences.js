@@ -63,7 +63,7 @@ function mergeNotificationPreferences(input = {}) {
   const reportDigest = {
     ...DEFAULT_REPORT_DIGEST,
     ...incoming,
-    // Nexa digest no longer includes sales/receipts today.
+    // LoopC BCS digest no longer includes sales/receipts today.
     includeSalesToday: false,
   }
   // Older clients only sent includeProfitLoss — seed the three range flags from it when missing.

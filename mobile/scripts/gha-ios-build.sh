@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build Nexa iOS release IPA on macOS CI (GitHub Actions). Requires signing env vars.
+# Build LoopC BCS iOS release IPA on macOS CI (GitHub Actions). Requires signing env vars.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 : "${APPLE_TEAM_ID:?APPLE_TEAM_ID is required}"
-: "${IOS_BUNDLE_ID:=com.loopc.nexa}"
+: "${IOS_BUNDLE_ID:=com.loopc.bcs}"
 
-PROFILE_NAME="${IOS_PROVISIONING_PROFILE_NAME:-Nexa App Store}"
+PROFILE_NAME="${IOS_PROVISIONING_PROFILE_NAME:-LoopC BCS App Store}"
 PROFILE_UUID="${IOS_PROVISIONING_PROFILE_UUID:-}"
 CODE_SIGN_IDENTITY="${IOS_CODE_SIGN_IDENTITY:-Apple Distribution}"
 
@@ -38,9 +38,9 @@ cd ios
 pod install --repo-update
 cd "$ROOT"
 
-ARCHIVE_PATH="$ROOT/build/Nexa.xcarchive"
+ARCHIVE_PATH="$ROOT/build/LoopC_BCS.xcarchive"
 EXPORT_PATH="$ROOT/build/export"
-IPA_PATH="$EXPORT_PATH/Nexa.ipa"
+IPA_PATH="$EXPORT_PATH/LoopC_BCS.ipa"
 EXPORT_OPTIONS="$ROOT/build/export-options.plist"
 mkdir -p "$ROOT/build"
 

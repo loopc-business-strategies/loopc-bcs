@@ -1,6 +1,6 @@
-# Nexa mobile — avoid EAS billing and queues
+# LoopC BCS mobile — avoid EAS billing and queues
 
-This doc is the **recommended default workflow** for the Nexa mobile app when you want **no Expo Application Services (EAS) build queue**, **no EAS Update (OTA) usage**, and **no dependency on Expo cloud** for day-to-day work.
+This doc is the **recommended default workflow** for the LoopC BCS mobile app when you want **no Expo Application Services (EAS) build queue**, **no EAS Update (OTA) usage**, and **no dependency on Expo cloud** for day-to-day work.
 
 ## Which path should I use?
 
@@ -24,7 +24,7 @@ The codebase still contains **optional** EAS wiring for teams that want cloud bu
 | `mobile:build:android:preview` scripts | EAS preview APK | Use `npm run mobile:build:android:local:apk` instead |
 | `mobile:update:*` scripts | EAS Update | Do not run unless OTA is an explicit product decision |
 
-**Rule:** Local Gradle + GitHub Actions (`mobile-android-bundle.yml`) are the supported release path. EAS remains available but is not required for Nexa deployments. Native shell colors are tenant-neutral at launch; per-tenant branding applies after login via `TenantContext`.
+**Rule:** Local Gradle + GitHub Actions (`mobile-android-bundle.yml`) are the supported release path. EAS remains available but is not required for LoopC BCS deployments. Native shell colors are tenant-neutral at launch; per-tenant branding applies after login via `TenantContext`.
 
 ## What uses Expo cloud (queue / limits / possible billing)
 

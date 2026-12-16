@@ -7,8 +7,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const EXPECTED_BUNDLE_ID = 'com.loopc.nexa'
-const EXPECTED_SCHEME = 'nexaops'
+const EXPECTED_BUNDLE_ID = 'com.loopc.bcs'
+const EXPECTED_SCHEME = 'loopcbcs'
+const EXPECTED_APP_NAME = 'LoopC BCS'
+const EXPECTED_PROFILE_NAME = 'LoopC BCS App Store'
 
 function read(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8')
@@ -65,7 +67,7 @@ assertMatch(
 assertMatch(
   'appName.cjs',
   appNameSource,
-  /APP_NAME:\s*'Nexa'/,
+  new RegExp(`APP_NAME:\\s*'${EXPECTED_APP_NAME}'`),
 )
 assertMatch(
   'android applicationId',
@@ -80,7 +82,7 @@ assertMatch(
 assertMatch(
   'ios export profile mapping',
   exportPlist,
-  new RegExp(`<key>${EXPECTED_BUNDLE_ID}</key>[\\s\\S]*<string>Nexa App Store</string>`),
+  new RegExp(`<key>${EXPECTED_BUNDLE_ID}</key>[\\s\\S]*<string>${EXPECTED_PROFILE_NAME}</string>`),
 )
 
 const workflowPaths = [

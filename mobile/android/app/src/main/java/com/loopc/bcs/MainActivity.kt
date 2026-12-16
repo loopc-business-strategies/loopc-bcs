@@ -1,4 +1,4 @@
-package com.loopc.nexa
+package com.loopc.bcs
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

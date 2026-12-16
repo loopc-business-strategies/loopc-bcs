@@ -1,4 +1,4 @@
-package com.loopc.nexa
+package com.loopc.bcs
 
 import android.app.Application
 import android.content.res.Configuration

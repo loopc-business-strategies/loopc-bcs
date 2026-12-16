@@ -78,8 +78,8 @@ EAS manages signing credentials on first run (follow prompts, or use `eas creden
 ### Step 3 — Submit to stores
 
 1. Create app listings:
-   - **Google Play:** app name `LoopC BCS`, package `com.loopc.nexa`
-   - **App Store Connect:** bundle ID `com.loopc.nexa`
+   - **Google Play:** app name `LoopC BCS`, package `com.loopc.bcs`
+   - **App Store Connect:** bundle ID `com.loopc.bcs`
 
 2. Update `mobile/eas.json` → `submit.production.ios` with your Apple ID, ASC app ID, and team ID.
 
@@ -119,8 +119,8 @@ EXPO_TOKEN=your_token npm run build:production:android
 | | Value |
 |--|--------|
 | Name | LoopC BCS |
-| Android package | `com.loopc.nexa` |
-| iOS bundle ID | `com.loopc.nexa` |
+| Android package | `com.loopc.bcs` |
+| iOS bundle ID | `com.loopc.bcs` |
 | API | `https://api.loopcstrategies.com` |
 | Login | Company code + username + password |
 

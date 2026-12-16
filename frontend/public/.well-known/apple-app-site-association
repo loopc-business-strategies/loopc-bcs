@@ -3,7 +3,10 @@
     "apps": [],
     "details": [
       {
-        "appIDs": ["TEAMID.com.loopc.nexa"],
+        "appIDs": [
+          "TEAMID.com.loopc.bcs",
+          "TEAMID.com.loopc.nexa"
+        ],
         "components": [
           {
             "/": "/dashboard",

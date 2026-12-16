@@ -113,8 +113,9 @@ async function main() {
   const email = String(arg('email') || '').trim().toLowerCase()
   const listOnly = hasFlag('list')
   const env = readAscEnv()
-  const appId = appKey === 'nexa' ? env.nexaAscAppId : env.mgFloorAscAppId
-  const appLabel = appKey === 'nexa' ? 'Nexa' : 'MG Floor'
+  const isBcs = appKey === 'bcs' || appKey === 'loopc-bcs' || appKey === 'nexa'
+  const appId = isBcs ? env.nexaAscAppId : env.mgFloorAscAppId
+  const appLabel = isBcs ? 'LoopC BCS' : 'MG Floor'
   if (!appId) throw new Error(`Unknown app ${appKey}`)
 
   const privateKeyPem = fs.readFileSync(keyPath, 'utf8')

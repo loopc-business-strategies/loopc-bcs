@@ -23,7 +23,7 @@ function parseErpTab(tabParam: string): Pick<MobileDeepLinkTarget, 'erpSubTab' |
 }
 
 /**
- * Parse nexaops://, legacy mgops://, or https:// tenant URLs into mobile navigation targets.
+ * Parse loopcbcs://, legacy nexaops:// / mgops://, or https:// tenant URLs into mobile navigation targets.
  * Web parity: /dashboard?tab=erp-enquiry&account=CODE&view=statement
  */
 export function parseIncomingDeepLink(rawUrl: string): MobileDeepLinkTarget | null {
@@ -77,7 +77,7 @@ export function parseIncomingDeepLink(rawUrl: string): MobileDeepLinkTarget | nu
   }
   if (host === 'dashboard' || path === 'dashboard' || path.includes('dashboard')) {
     if (tabParam) {
-      return parseIncomingDeepLink(`nexaops://local?${params.toString()}`)
+      return parseIncomingDeepLink(`loopcbcs://local?${params.toString()}`)
     }
     return { screen: 'home' }
   }
@@ -85,7 +85,7 @@ export function parseIncomingDeepLink(rawUrl: string): MobileDeepLinkTarget | nu
   return null
 }
 
-export function buildNexaDashboardHref({
+export function buildBcsDashboardHref({
   tab = 'erp-enquiry',
   account,
   view,
@@ -98,5 +98,5 @@ export function buildNexaDashboardHref({
   params.set('tab', tab)
   if (account) params.set('account', account)
   if (view === 'statement') params.set('view', 'statement')
-  return `nexaops://dashboard?${params.toString()}`
+  return `loopcbcs://dashboard?${params.toString()}`
 }

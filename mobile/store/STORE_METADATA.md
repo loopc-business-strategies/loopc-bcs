@@ -8,8 +8,8 @@ Copy fields into **App Store Connect** and **Google Play Console**. Keep URLs an
 |-------|--------|
 | App name (user-visible) | LoopC BCS |
 | Full product name | LoopC Business Control System |
-| iOS bundle ID | `com.loopc.nexa` |
-| Android package | `com.loopc.nexa` |
+| iOS bundle ID | `com.loopc.bcs` |
+| Android package | `com.loopc.bcs` |
 | Primary category | Business |
 | Content rating | Complete platform questionnaires (business app, no user-generated public content in store sense) |
 

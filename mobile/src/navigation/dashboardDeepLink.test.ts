@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { buildNexaDashboardHref, parseIncomingDeepLink } from './dashboardDeepLink'
+import { buildBcsDashboardHref, parseIncomingDeepLink } from './dashboardDeepLink'
 
 describe('dashboardDeepLink', () => {
-  it('parses nexaops web-parity enquiry URL', () => {
+  it('parses loopcbcs web-parity enquiry URL', () => {
+    expect(parseIncomingDeepLink('loopcbcs://dashboard?tab=erp-enquiry&account=1000&view=statement')).toEqual({
+      screen: 'erp',
+      erpSubTab: 'enquiry',
+      account: '1000',
+      view: 'statement',
+    })
+  })
+
+  it('keeps parsing legacy nexaops links during migration', () => {
     expect(parseIncomingDeepLink('nexaops://dashboard?tab=erp-enquiry&account=1000&view=statement')).toEqual({
       screen: 'erp',
       erpSubTab: 'enquiry',
@@ -34,7 +43,7 @@ describe('dashboardDeepLink', () => {
   })
 
   it('parses transactions tab deep link', () => {
-    expect(parseIncomingDeepLink('nexaops://dashboard?tab=erp-transactions')).toEqual({
+    expect(parseIncomingDeepLink('loopcbcs://dashboard?tab=erp-transactions')).toEqual({
       screen: 'transactions',
       transactionId: undefined,
       vocNo: undefined,
@@ -44,7 +53,7 @@ describe('dashboardDeepLink', () => {
   it('parses transactions deep link with transactionId', () => {
     expect(
       parseIncomingDeepLink(
-        'nexaops://dashboard?tab=transactions&transactionId=507f1f77bcf86cd799439099',
+        'loopcbcs://dashboard?tab=transactions&transactionId=507f1f77bcf86cd799439099',
       ),
     ).toEqual({
       screen: 'transactions',
@@ -53,8 +62,8 @@ describe('dashboardDeepLink', () => {
     })
   })
 
-  it('builds nexaops enquiry href', () => {
-    expect(buildNexaDashboardHref({ account: '1000', view: 'statement' }))
-      .toBe('nexaops://dashboard?tab=erp-enquiry&account=1000&view=statement')
+  it('builds loopcbcs enquiry href', () => {
+    expect(buildBcsDashboardHref({ account: '1000', view: 'statement' }))
+      .toBe('loopcbcs://dashboard?tab=erp-enquiry&account=1000&view=statement')
   })
 })

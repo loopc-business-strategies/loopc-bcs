@@ -262,7 +262,7 @@ function summarizeDayEntries(entries = []) {
 }
 
 /**
- * Plant-wide production snapshot for Nexa Home (all floor departments).
+ * Plant-wide production snapshot for LoopC BCS Home (all floor departments).
  * Metal processed / loss follow Ops Production plant summary (Gold Alloy counted once per mix).
  * Time collapses Gold Alloy hops per mix per department before summing.
  */
