@@ -516,7 +516,7 @@ export default function AttendanceLogPanel({ token }) {
         </div>
         <div
           className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm"
-          style={{ padding: '0.75rem 1rem' }}
+          style={{ padding: '0.75rem 1rem', width:"80%" }}
         >
           <div className="relative w-full max-w-[280px] shrink-0">
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
