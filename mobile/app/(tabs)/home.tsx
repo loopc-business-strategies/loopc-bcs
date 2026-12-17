@@ -20,35 +20,68 @@ import { useLiveMetalRatesRefresh } from '@/src/context/LiveMetalRatesContext'
 import { useErpLiveMetalSpotPrices } from '@/src/hooks/useErpLiveMetalSpotPrices'
 import { fetchDashboard, type DashboardPayload } from '@/src/api/dashboard'
 import { fetchCurrencies, resolveBaseCurrencyCode } from '@/src/api/currencies'
+import {
+  dashboardCacheKey,
+  peekDashboardCache,
+  readDashboardCache,
+  writeDashboardCache,
+} from '@/src/services/dashboardCache'
 
 const HOME_STALE_MS = 60_000
 
 export default function HomeScreen() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { t } = useLanguage()
-  const { branding } = useTenant()
+  const { branding, companyCode } = useTenant()
   const sessionReady = useTenantSessionReady()
   const tenantSessionKey = useTenantSessionKey()
   const tenantSessionKeyRef = useRef(tenantSessionKey)
   tenantSessionKeyRef.current = tenantSessionKey
+  const cacheKey = user?.id ? dashboardCacheKey(companyCode || user.company || '', user.id) : ''
+  const cacheKeyRef = useRef(cacheKey)
+  cacheKeyRef.current = cacheKey
   const refreshLiveMetalRates = useLiveMetalRatesRefresh()
-  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null)
-  const dashboardRef = useRef<DashboardPayload | null>(null)
+  const cachedBoot = cacheKey ? peekDashboardCache(cacheKey) : null
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(cachedBoot?.payload ?? null)
+  const dashboardRef = useRef<DashboardPayload | null>(cachedBoot?.payload ?? null)
   dashboardRef.current = dashboard
-  const lastLoadedAtRef = useRef(0)
-  const [baseCurrencyCode, setBaseCurrencyCode] = useState('USD')
-  const [loading, setLoading] = useState(true)
+  const lastLoadedAtRef = useRef(cachedBoot?.savedAt ?? 0)
+  const [baseCurrencyCode, setBaseCurrencyCode] = useState(cachedBoot?.baseCurrencyCode || 'USD')
+  const [loading, setLoading] = useState(!cachedBoot)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    const hit = cacheKey ? peekDashboardCache(cacheKey) : null
+    if (hit) {
+      setDashboard(hit.payload)
+      dashboardRef.current = hit.payload
+      lastLoadedAtRef.current = hit.savedAt
+      setBaseCurrencyCode(hit.baseCurrencyCode || 'USD')
+      setLoading(false)
+      setError('')
+      return
+    }
     setDashboard(null)
     dashboardRef.current = null
     lastLoadedAtRef.current = 0
     setError('')
     setLoading(true)
-  }, [tenantSessionKey])
+    if (!cacheKey) return
+    let cancelled = false
+    void readDashboardCache(cacheKey).then((disk) => {
+      if (cancelled || !disk || cacheKeyRef.current !== cacheKey) return
+      setDashboard(disk.payload)
+      dashboardRef.current = disk.payload
+      lastLoadedAtRef.current = disk.savedAt
+      setBaseCurrencyCode(disk.baseCurrencyCode || 'USD')
+      setLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [tenantSessionKey, cacheKey])
 
   const load = useCallback(async (mode: 'blocking' | 'silent' | 'pull' = 'blocking') => {
     if (!token || !sessionReady) {
@@ -57,8 +90,9 @@ export default function HomeScreen() {
       return
     }
     const sessionAtStart = tenantSessionKeyRef.current
+    const keyAtStart = cacheKeyRef.current
     if (mode === 'pull') setRefreshing(true)
-    else if (mode === 'blocking') setLoading(true)
+    else if (mode === 'blocking' && !dashboardRef.current) setLoading(true)
     if (mode !== 'silent') setError('')
     try {
       const [dash, currenciesRes] = await Promise.all([
@@ -70,9 +104,11 @@ export default function HomeScreen() {
       setDashboard(dash)
       dashboardRef.current = dash
       lastLoadedAtRef.current = Date.now()
-      if (currenciesRes) {
-        setBaseCurrencyCode(resolveBaseCurrencyCode(currenciesRes.currencies, 'USD'))
-      }
+      const base = currenciesRes
+        ? resolveBaseCurrencyCode(currenciesRes.currencies, 'USD')
+        : baseCurrencyCode
+      if (currenciesRes) setBaseCurrencyCode(base)
+      if (keyAtStart) void writeDashboardCache(keyAtStart, dash, base)
       setRefreshKey((k) => k + 1)
     } catch (err) {
       if (sessionAtStart !== tenantSessionKeyRef.current) return
@@ -85,9 +121,9 @@ export default function HomeScreen() {
         setRefreshing(false)
       }
     }
-  }, [token, sessionReady, refreshLiveMetalRates, t])
+  }, [token, sessionReady, refreshLiveMetalRates, t, baseCurrencyCode])
 
-  // Instant tab return: keep cached dashboard; only block on first load.
+  // Instant open: show cache immediately; only block when nothing is cached yet.
   useFocusEffect(
     useCallback(() => {
       if (!dashboardRef.current) {

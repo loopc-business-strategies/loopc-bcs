@@ -6,6 +6,7 @@ import type { AuthUser } from '@/src/api/auth'
 import { readSessionTokenFromSecureStore, writeSessionTokenToSecureStore } from '@/src/config/tenant'
 import { useTenant } from '@/src/context/TenantContext'
 import { registerExpoPushAndPost, unregisterExpoPushFromBackend, attachExpoPushReregistration } from '@/src/services/expoPushRegistration'
+import { clearDashboardCache, dashboardCacheKey, prefetchDashboard } from '@/src/services/dashboardCache'
 import { buildTenantSessionKey } from '@/src/utils/tenantSessionKey'
 
 type AuthContextValue = {
@@ -49,6 +50,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await syncTenantFromSession(me.user.company)
     }
     await applySession(stored, me.user)
+    // Warm home dashboard while shell boots so Home can paint without a spinner.
+    const company = String(me.user.company || '').trim().toLowerCase()
+    if (company && me.user.id) {
+      void prefetchDashboard(stored, dashboardCacheKey(company, me.user.id))
+    }
   }, [applySession, syncTenantFromSession])
 
   useEffect(() => {
@@ -90,9 +96,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await syncTenantFromSession(sessionCompany)
     await applySession(data.token, data.user)
     setSessionEpoch((epoch) => epoch + 1)
+    // Warm Home in background — never block Sign in (App Review / slow networks).
+    if (data.user.id) {
+      void prefetchDashboard(data.token, dashboardCacheKey(sessionCompany, data.user.id))
+    }
   }, [applySession, syncTenantFromSession])
 
   const logout = useCallback(async () => {
+    const cacheKey =
+      token && user?.id
+        ? dashboardCacheKey(String(user.company || companyCode || ''), user.id)
+        : ''
     try {
       if (token) await unregisterExpoPushFromBackend(token)
     } catch {
@@ -105,8 +119,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await applySession(null, null)
     await resetForLogout()
+    if (cacheKey) void clearDashboardCache(cacheKey)
     setSessionEpoch((epoch) => epoch + 1)
-  }, [applySession, resetForLogout, token])
+  }, [applySession, resetForLogout, token, user, companyCode])
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     if (!token) throw new Error('Not signed in.')
