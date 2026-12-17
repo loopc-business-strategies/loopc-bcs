@@ -57,7 +57,7 @@ def main() -> None:
         d = RES / folder
         if not d.exists():
             continue
-        black = Image.new("RGB", (size, size), (0, 0, 0))
+        black = Image.new("RGB", (size, size), (3, 3, 3))
         # Prefer PNG overwrite; remove stale webp if present so build picks PNG
         webp = d / "ic_launcher_background.webp"
         png = d / "ic_launcher_background.png"

@@ -6,9 +6,9 @@ const { EAS_PROJECT_ID } = require('./easProject.cjs')
 /** Keep in sync with `version`. Bare workflow requires a string `runtimeVersion`, not `{ policy: ... }`. */
 const APP_VERSION = '1.0.2'
 
-/** App icon / splash brand plate (matches LoopC BCS icon background). */
-const BRAND_ICON_BACKGROUND = '#000000'
-const BRAND_ICON_ACCENT = '#FF1018'
+/** App icon / splash brand plate (matches BCS icon background + accent). */
+const BRAND_ICON_BACKGROUND = '#030303'
+const BRAND_ICON_ACCENT = '#F20D3B'
 
 const PORTAL_HOSTS = [
   'mg.loopcstrategies.com',
