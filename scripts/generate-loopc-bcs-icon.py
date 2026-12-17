@@ -108,6 +108,86 @@ def resize_clean(master: Image.Image, size: int) -> Image.Image:
     return crush_near_black(master.resize((size, size), Image.Resampling.LANCZOS), threshold=12)
 
 
+def _drop_tiny_white_specks(img: Image.Image, min_pixels: int = 40) -> Image.Image:
+    """Remove disconnected white streak/artifact components (keep large BCS glyphs)."""
+    w, h = img.size
+    px = img.load()
+    visited = [[False] * w for _ in range(h)]
+    for y0 in range(h):
+        for x0 in range(w):
+            r, g, b, a = px[x0, y0]
+            if visited[y0][x0] or a < 128 or not (r >= 235 and g >= 235 and b >= 235):
+                continue
+            stack = [(x0, y0)]
+            visited[y0][x0] = True
+            comp: list[tuple[int, int]] = []
+            while stack:
+                x, y = stack.pop()
+                comp.append((x, y))
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited[ny][nx]:
+                        continue
+                    rr, gg, bb, aa = px[nx, ny]
+                    if aa < 128 or not (rr >= 235 and gg >= 235 and bb >= 235):
+                        continue
+                    visited[ny][nx] = True
+                    stack.append((nx, ny))
+            if len(comp) < min_pixels:
+                for x, y in comp:
+                    px[x, y] = (0, 0, 0, 0)
+    return img
+
+
+def repair_accent_dot(img: Image.Image, color: tuple[int, int, int, int] = (242, 13, 59, 255)) -> Image.Image:
+    """Replace a clipped/partial red accent with a full antialiased circle.
+
+    Brand masters and Android 12 circle masks both nibble the accent; rebuild a
+    clean disc from the red blob so splash never shows a flat chord.
+    """
+    from PIL import ImageDraw
+
+    px = img.load()
+    w, h = img.size
+    reds: list[tuple[int, int]] = []
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a >= 128 and r >= 200 and g <= 60 and b <= 90 and r > g + 80:
+                reds.append((x, y))
+    if len(reds) < 20:
+        return img
+
+    xs = [x for x, _ in reds]
+    ys = [y for _, y in reds]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    for x, y in reds:
+        px[x, y] = (0, 0, 0, 0)
+
+    bw = max_x - min_x + 1
+    bh = max_y - min_y + 1
+    # Slightly enlarge so a previously cropped chord becomes a full disc.
+    radius = max(bw, bh) / 2.0 * 1.06
+    # Keep the accent seated on the S: lock left contact, center vertically.
+    cx = min_x + radius
+    cy = (min_y + max_y) / 2.0
+
+    scale = 4
+    hi = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hi)
+    hd.ellipse(
+        [
+            (cx - radius) * scale,
+            (cy - radius) * scale,
+            (cx + radius) * scale,
+            (cy + radius) * scale,
+        ],
+        fill=color,
+    )
+    overlay = hi.resize((w, h), Image.Resampling.LANCZOS)
+    return Image.alpha_composite(img, overlay)
+
+
 def logo_mark_rgba(src: Image.Image, white_thr: int = 235, red_min: int = 200) -> Image.Image:
     """Extract white BCS lettering + crimson accent as RGBA (transparent elsewhere)."""
     rgb = src.convert("RGB")
@@ -140,7 +220,26 @@ def logo_mark_rgba(src: Image.Image, white_thr: int = 235, red_min: int = 200) -
                     max_y = y
     if max_x < 0:
         raise SystemExit("No BCS logo mark found in reference")
-    pad = 12
+
+    # Repair clipped accent + strip metal-edge white streaks before crop.
+    out = repair_accent_dot(out)
+    out = _drop_tiny_white_specks(out, min_pixels=80)
+    # Recompute bounds after repair (dot may extend past old crop).
+    px = out.load()
+    min_x, min_y, max_x, max_y = w, h, -1, -1
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] >= 128:
+                if x < min_x:
+                    min_x = x
+                if y < min_y:
+                    min_y = y
+                if x > max_x:
+                    max_x = x
+                if y > max_y:
+                    max_y = y
+    # Generous pad so the rebuilt red circle never touches the canvas edge.
+    pad = 48
     return out.crop(
         (
             max(0, min_x - pad),
@@ -162,8 +261,8 @@ def _scale_mark(mark: Image.Image, canvas: int, mark_frac: float) -> tuple[Image
     return resized, ox, oy
 
 
-def make_splash(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.82) -> Image.Image:
-    """Solid #030303 plate + large BCS mark (circle mask blends into matching bg)."""
+def make_splash(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.70) -> Image.Image:
+    """Solid #030303 plate + BCS mark (padded so accent never kisses the edge)."""
     bg = (3, 3, 3)
     out = Image.new("RGB", (canvas, canvas), bg)
     mark = logo_mark_rgba(src)
@@ -187,8 +286,12 @@ def make_splash(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.82) -
     return out
 
 
-def make_splash_transparent(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.72) -> Image.Image:
-    """Transparent splash glyph for Android 12 animated icon (no metallic orb)."""
+def make_splash_transparent(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.58) -> Image.Image:
+    """Transparent splash glyph for Android 12 circular animated icon.
+
+    Mark must stay inside the circle safe zone (~2/3 diameter). Corner of BCS+dot
+    at mark_frac≈0.72 sits on the mask edge and clips the red accent.
+    """
     out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     mark = logo_mark_rgba(src)
     resized, ox, oy = _scale_mark(mark, canvas, mark_frac)
@@ -225,13 +328,27 @@ def main() -> None:
     master.save(OUT_ASSETS / "icon.png", "PNG", optimize=True)
     resize_clean(master, 48).save(OUT_ASSETS / "favicon.png", "PNG", optimize=True)
 
-    # Splash: large BCS mark on #030303 (Expo/iOS) + transparent glyph for Android 12 circle.
-    splash = make_splash(raw, 1024, mark_frac=0.82)
+    # Splash: BCS mark on #030303 (Expo/iOS) + smaller transparent glyph for Android 12 circle.
+    splash = make_splash(raw, 1024, mark_frac=0.70)
     splash.save(OUT_ASSETS / "splash-icon.png", "PNG", optimize=True)
     splash.save(OUT_BRAND / "splash-bcs-1024.png", "PNG", optimize=True)
-    splash_fx = make_splash_transparent(raw, 1024, mark_frac=0.72)
+    splash_fx = make_splash_transparent(raw, 1024, mark_frac=0.58)
     splash_fx.save(OUT_BRAND / "splash-bcs-transparent-1024.png", "PNG")
     splash_fx.save(OUT_ASSETS / "splash-icon-android.png", "PNG")
+
+    # Previews: phone plate + Android circular mask (verify red dot is whole).
+    phone = Image.new("RGB", (390, 844), (3, 3, 3))
+    mark_phone = splash_fx.resize((260, 260), Image.Resampling.LANCZOS)
+    phone.paste(mark_phone, ((390 - 260) // 2, (844 - 260) // 2), mark_phone)
+    phone.save(OUT_BRAND / "preview-android-splash.png", "PNG")
+    from PIL import ImageDraw as _ImageDraw
+
+    circ = Image.new("RGBA", (512, 512), (3, 3, 3, 255))
+    glyph = splash_fx.resize((512, 512), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (512, 512), 0)
+    _ImageDraw.Draw(mask).ellipse((0, 0, 511, 511), fill=255)
+    circ.paste(glyph, (0, 0), mask)
+    circ.convert("RGB").save(OUT_BRAND / "preview-splash-circle-mask.png", "PNG")
 
     Image.new("RGB", (1024, 1024), (3, 3, 3)).save(
         OUT_ASSETS / "android-icon-background.png", "PNG"
