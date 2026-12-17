@@ -108,6 +108,94 @@ def resize_clean(master: Image.Image, size: int) -> Image.Image:
     return crush_near_black(master.resize((size, size), Image.Resampling.LANCZOS), threshold=12)
 
 
+def logo_mark_rgba(src: Image.Image, white_thr: int = 235, red_min: int = 200) -> Image.Image:
+    """Extract white BCS lettering + crimson accent as RGBA (transparent elsewhere)."""
+    rgb = src.convert("RGB")
+    px = rgb.load()
+    w, h = rgb.size
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    op = out.load()
+    min_x, min_y, max_x, max_y = w, h, -1, -1
+    for y in range(h):
+        for x in range(w):
+            r, g, b = px[x, y]
+            keep = False
+            # Pure white lettering only (ignore brushed-metal edge highlights).
+            if r >= white_thr and g >= white_thr and b >= white_thr:
+                keep = True
+                color = (255, 255, 255, 255)
+            # Crimson accent (#F20D3B family)
+            elif r >= red_min and g <= 60 and b <= 90 and r > g + 80 and r > b + 80:
+                keep = True
+                color = (242, 13, 59, 255)
+            if keep:
+                op[x, y] = color
+                if x < min_x:
+                    min_x = x
+                if y < min_y:
+                    min_y = y
+                if x > max_x:
+                    max_x = x
+                if y > max_y:
+                    max_y = y
+    if max_x < 0:
+        raise SystemExit("No BCS logo mark found in reference")
+    pad = 12
+    return out.crop(
+        (
+            max(0, min_x - pad),
+            max(0, min_y - pad),
+            min(w, max_x + 1 + pad),
+            min(h, max_y + 1 + pad),
+        )
+    )
+
+
+def _scale_mark(mark: Image.Image, canvas: int, mark_frac: float) -> tuple[Image.Image, int, int]:
+    mw, mh = mark.size
+    target = max(1, int(canvas * mark_frac))
+    scale = min(target / mw, target / mh)
+    nw, nh = max(1, int(mw * scale)), max(1, int(mh * scale))
+    resized = mark.resize((nw, nh), Image.Resampling.LANCZOS)
+    ox = (canvas - nw) // 2
+    oy = (canvas - nh) // 2
+    return resized, ox, oy
+
+
+def make_splash(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.82) -> Image.Image:
+    """Solid #030303 plate + large BCS mark (circle mask blends into matching bg)."""
+    bg = (3, 3, 3)
+    out = Image.new("RGB", (canvas, canvas), bg)
+    mark = logo_mark_rgba(src)
+    resized, ox, oy = _scale_mark(mark, canvas, mark_frac)
+    out.paste(resized, (ox, oy), resized)
+    # Crush residual anti-alias gray fringes back to brand plate (keep white + red).
+    px = out.load()
+    for y in range(canvas):
+        for x in range(canvas):
+            r, g, b = px[x, y]
+            if r >= 235 and g >= 235 and b >= 235:
+                px[x, y] = (255, 255, 255)
+            elif r >= 200 and g <= 60 and b <= 90 and r > g + 80:
+                px[x, y] = (242, 13, 59)
+            elif r != 3 or g != 3 or b != 3:
+                # Soft AA near glyphs: keep only very light gray as white-ish blend, else plate.
+                if r > 160 and g > 160 and b > 160:
+                    px[x, y] = (255, 255, 255)
+                else:
+                    px[x, y] = bg
+    return out
+
+
+def make_splash_transparent(src: Image.Image, canvas: int = 1024, mark_frac: float = 0.72) -> Image.Image:
+    """Transparent splash glyph for Android 12 animated icon (no metallic orb)."""
+    out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    mark = logo_mark_rgba(src)
+    resized, ox, oy = _scale_mark(mark, canvas, mark_frac)
+    out.paste(resized, (ox, oy), resized)
+    return out
+
+
 def main() -> None:
     OUT_BRAND.mkdir(parents=True, exist_ok=True)
     OUT_ASSETS.mkdir(parents=True, exist_ok=True)
@@ -136,7 +224,14 @@ def main() -> None:
 
     master.save(OUT_ASSETS / "icon.png", "PNG", optimize=True)
     resize_clean(master, 48).save(OUT_ASSETS / "favicon.png", "PNG", optimize=True)
-    master.save(OUT_ASSETS / "splash-icon.png", "PNG", optimize=True)
+
+    # Splash: large BCS mark on #030303 (Expo/iOS) + transparent glyph for Android 12 circle.
+    splash = make_splash(raw, 1024, mark_frac=0.82)
+    splash.save(OUT_ASSETS / "splash-icon.png", "PNG", optimize=True)
+    splash.save(OUT_BRAND / "splash-bcs-1024.png", "PNG", optimize=True)
+    splash_fx = make_splash_transparent(raw, 1024, mark_frac=0.72)
+    splash_fx.save(OUT_BRAND / "splash-bcs-transparent-1024.png", "PNG")
+    splash_fx.save(OUT_ASSETS / "splash-icon-android.png", "PNG")
 
     Image.new("RGB", (1024, 1024), (3, 3, 3)).save(
         OUT_ASSETS / "android-icon-background.png", "PNG"

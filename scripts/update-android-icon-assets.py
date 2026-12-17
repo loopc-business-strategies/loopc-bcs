@@ -7,15 +7,17 @@ from PIL import Image
 
 ROOT = Path(r"c:\Users\USER\Desktop\ops-dashboard")
 MASTER = ROOT / "mobile" / "store" / "brand-icon" / "loopc-bcs-1024.png"
+SPLASH_MASTER = ROOT / "mobile" / "store" / "brand-icon" / "splash-bcs-transparent-1024.png"
+SPLASH_FALLBACK = ROOT / "mobile" / "store" / "brand-icon" / "splash-bcs-1024.png"
 RES = ROOT / "mobile" / "android" / "app" / "src" / "main" / "res"
 
-# Splash logo drawable densities (approx dp→px for ~288dp logo area; use contain-friendly sizes)
+# Splash logo densities — large enough for Android 12 circular splash (~240–288dp).
 SPLASH = {
-    "drawable-mdpi": 200,
-    "drawable-hdpi": 300,
-    "drawable-xhdpi": 400,
-    "drawable-xxhdpi": 600,
-    "drawable-xxxhdpi": 800,
+    "drawable-mdpi": 288,
+    "drawable-hdpi": 432,
+    "drawable-xhdpi": 576,
+    "drawable-xxhdpi": 864,
+    "drawable-xxxhdpi": 1152,
 }
 
 # Adaptive background mipmaps (solid black)
@@ -42,16 +44,23 @@ def crush(img: Image.Image, threshold: int = 12) -> Image.Image:
 
 def main() -> None:
     master = crush(Image.open(MASTER))
+    splash_src = (
+        SPLASH_MASTER
+        if SPLASH_MASTER.exists()
+        else SPLASH_FALLBACK
+        if SPLASH_FALLBACK.exists()
+        else MASTER
+    )
+    splash_master = Image.open(splash_src).convert("RGBA")
 
     for folder, size in SPLASH.items():
         d = RES / folder
         d.mkdir(parents=True, exist_ok=True)
-        out = crush(master.resize((size, size), Image.Resampling.LANCZOS))
-        # Transparent black for splash animated icon? Expo uses opaque logo on colored bg.
-        # Keep RGB black background so logo matches brand splash.
+        # Transparent BCS glyph — Android 12 circular mask shows letters only on brand bg.
+        out = splash_master.resize((size, size), Image.Resampling.LANCZOS)
         path = d / "splashscreen_logo.png"
         out.save(path, "PNG", optimize=True)
-        print(f"splash {path} {out.size}")
+        print(f"splash {path} {out.size} {out.mode}")
 
     for folder, size in BG_MIPMAPS.items():
         d = RES / folder

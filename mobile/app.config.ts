@@ -107,6 +107,8 @@ const config: ExpoConfig = {
         image: './assets/images/splash-icon.png',
         resizeMode: 'contain',
         backgroundColor: BRAND_ICON_BACKGROUND,
+        // Larger than Expo default (~100) so BCS reads clearly on tall phones.
+        imageWidth: 280,
       },
     ],
   ],
