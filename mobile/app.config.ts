@@ -33,7 +33,8 @@ const apiUrl = apiUrlFromEnv || PROD_API_URL
 
 const config: ExpoConfig = {
   name: APP_NAME,
-  slug: 'loopc-bcs',
+  // Must match expo.dev project slug for EAS Update (projectId still LoopC BCS / legacy nexa-mg).
+  slug: 'nexa-mg',
   version: APP_VERSION,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
