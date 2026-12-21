@@ -4,6 +4,9 @@ import attendanceAPI from '../../../api/attendance'
 import { useLanguage } from '../../../context/LanguageContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { useHrModuleLock } from '../../../hooks/useHrModuleLock'
+import EmployeeProfileDrawer from './EmployeeProfileDrawer'
+import { getAttendanceStatusEmployees } from './attendanceStatusLists'
+import AttendanceStatusModal from './AttendanceStatusModal'
 
 function isAttendanceForbidden(err) {
   return err?.response?.status === 403
@@ -185,13 +188,16 @@ function IconClock({ className = 'h-4 w-4' }) {
   )
 }
 
-function SummaryCard({ label, value, icon: Icon }) {
+function SummaryCard({ label, value, icon: Icon, onClick }) {
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <div
-      className="flex min-h-[88px] flex-col justify-between rounded-xl border border-slate-200 bg-white shadow-sm"
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`flex min-h-[88px] flex-col justify-between rounded-xl border border-slate-200 bg-white text-left shadow-sm${onClick ? ' cursor-pointer transition hover:border-slate-300 hover:shadow' : ''}`}
       style={{ padding: '1rem' }}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex w-full items-start justify-between gap-3">
         <p className="min-w-0 text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-slate-500">
           {label}
         </p>
@@ -208,14 +214,14 @@ function SummaryCard({ label, value, icon: Icon }) {
       <p className="text-2xl font-semibold tabular-nums leading-none tracking-tight text-slate-900" style={{ marginTop: '0.75rem' }}>
         {value}
       </p>
-    </div>
+    </Tag>
   )
 }
 
 /**
  * Daily attendance mark UI for HR: date picker + per-employee status / check-in / check-out.
  */
-export default function AttendanceLogPanel({ token }) {
+export default function AttendanceLogPanel({ token, company }) {
   const { t, langCode } = useLanguage()
   const { canMarkAttendance } = usePermissions()
   const { hrWritable, locked: hrLocked } = useHrModuleLock()
@@ -483,6 +489,14 @@ export default function AttendanceLogPanel({ token }) {
     await saveEmployees(visibleEmployees, nextRows)
   }
 
+  const [statusModal, setStatusModal] = useState(null)
+  const [profileId, setProfileId] = useState(null)
+
+  const statusModalEmployees = useMemo(
+    () => (statusModal ? getAttendanceStatusEmployees(visibleEmployees, rows, statusModal) : []),
+    [statusModal, visibleEmployees, rows],
+  )
+
   const counts = useMemo(() => {
     const values = visibleEmployees.map((emp) => rows[emp._id] || { status: 'absent' })
     return {
@@ -495,10 +509,10 @@ export default function AttendanceLogPanel({ token }) {
 
   const summaryCards = useMemo(() => ([
     { label: t('totalEmployees'), value: visibleEmployees.length, icon: IconUsers },
-    { label: t('present'), value: counts.present, icon: IconCheck },
-    { label: t('absent'), value: counts.absent, icon: IconX },
-    { label: t('onLeave'), value: counts.leave, icon: IconLeave },
-    { label: t('late'), value: counts.late, icon: IconClock },
+    { label: t('present'), value: counts.present, icon: IconCheck, onClick: () => setStatusModal('present') },
+    { label: t('absent'), value: counts.absent, icon: IconX, onClick: () => setStatusModal('absent') },
+    { label: t('onLeave'), value: counts.leave, icon: IconLeave, onClick: () => setStatusModal('leave') },
+    { label: t('late'), value: counts.late, icon: IconClock, onClick: () => setStatusModal('late') },
   ]), [t, visibleEmployees.length, counts])
 
   const busy = bulkSaving || savingId !== null
@@ -614,6 +628,7 @@ export default function AttendanceLogPanel({ token }) {
               label={card.label}
               value={card.value}
               icon={card.icon}
+              onClick={card.onClick}
             />
           ))}
         </div>
@@ -860,6 +875,26 @@ export default function AttendanceLogPanel({ token }) {
             </table>
           </div>
         </div>
+      )}
+
+      <AttendanceStatusModal
+        status={statusModal}
+        date={date}
+        employees={statusModalEmployees}
+        onClose={() => setStatusModal(null)}
+        onViewProfile={(empId) => {
+          setStatusModal(null)
+          setProfileId(empId)
+        }}
+      />
+
+      {profileId && (
+        <EmployeeProfileDrawer
+          token={token}
+          company={company}
+          employeeId={profileId}
+          onClose={() => setProfileId(null)}
+        />
       )}
     </div>
   )

@@ -2438,7 +2438,7 @@ function HRTabInner({ embedded = false } = {}) {
 
   const renderSubTab = () => {
     switch (subTab) {
-      case 'attendance_log': return <AttendanceLogPanel token={token} />
+      case 'attendance_log': return <AttendanceLogPanel token={token} company={company} />
       case 'employee_list': return <EmployeeList token={token} company={company} />
       case 'activity_log': return <HrActivityLogPanel token={token} />
       case 'remarks': return <RemarksPanel token={token} />
