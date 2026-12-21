@@ -677,32 +677,6 @@ export function useJournalVoucher(props) {
     const entries = allocation.entries
     const isEdit = p.jvEditEntryIds.length > 0
 
-    let headerForSave = { ...p.jvHeader }
-    if (!isEdit) {
-      const freshDocNo = await refreshJvDocNo()
-      if (freshDocNo) {
-        headerForSave = { ...headerForSave, docNo: freshDocNo }
-        p.setJvHeader((prev) => ({ ...prev, docNo: freshDocNo }))
-      }
-    }
-
-    const jvGroupId = makeJvGroupObjectId()
-    const built = buildJvPostingPayloads({
-      entries,
-      jvHeader: headerForSave,
-      baseCurrencyCode: p.baseCurrencyCode,
-      currencies: p.currencies,
-      jvMode: p.jvMode,
-      jvGroupId,
-      normalizeJvCurrencyCode,
-      strictUseDocCurrency: Boolean(validation.useDocCurrency),
-    })
-    if (built.error) {
-      setJvError(built.error)
-      p.setError(built.error)
-      return
-    }
-
     saveInFlightRef.current = true
     p.setSaving(true)
     setJvError('')
@@ -712,6 +686,32 @@ export function useJournalVoucher(props) {
     const runSave = async (postings) => postJournalVoucherBatch(postings, replaceEntryIds)
 
     try {
+      let headerForSave = { ...p.jvHeader }
+      if (!isEdit) {
+        const freshDocNo = await refreshJvDocNo()
+        if (freshDocNo) {
+          headerForSave = { ...headerForSave, docNo: freshDocNo }
+          p.setJvHeader((prev) => ({ ...prev, docNo: freshDocNo }))
+        }
+      }
+
+      const jvGroupId = makeJvGroupObjectId()
+      const built = buildJvPostingPayloads({
+        entries,
+        jvHeader: headerForSave,
+        baseCurrencyCode: p.baseCurrencyCode,
+        currencies: p.currencies,
+        jvMode: p.jvMode,
+        jvGroupId,
+        normalizeJvCurrencyCode,
+        strictUseDocCurrency: Boolean(validation.useDocCurrency),
+      })
+      if (built.error) {
+        setJvError(built.error)
+        p.setError(built.error)
+        return
+      }
+
       let batchResult
       try {
         batchResult = await runSave(toBatchPostings(built.payloads))
