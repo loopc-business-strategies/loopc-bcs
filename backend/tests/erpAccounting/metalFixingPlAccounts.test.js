@@ -82,29 +82,21 @@ describe('metalFixingPlAccounts', () => {
     }))
   })
 
-  test('ensureDiscountPremiumCollectedAccount creates Discount / Premium Collected under 4000 as Income', async () => {
-    const parent = { _id: 'parent-4000' }
-    const child = { _id: 'discount-premium-collected', accountCode: '930001' }
-    const ensureAccountByCode = jest.fn(async () => parent)
-    const ensureChildAccountByName = jest.fn(async () => child)
+  test('ensureDiscountPremiumCollectedAccount creates standalone Discount / Premium Collected Income account', async () => {
+    const acc = { _id: 'discount-premium-collected', accountCode: '930001' }
+    const ensureAccountByCode = jest.fn(async () => acc)
 
     const result = await ensureDiscountPremiumCollectedAccount({
       user: { _id: 'u1' },
       currency: 'USD',
       ensureAccountByCode,
-      ensureChildAccountByName,
     })
 
-    expect(result).toBe(child)
+    expect(result).toBe(acc)
     expect(ensureAccountByCode).toHaveBeenCalledWith(expect.objectContaining({
-      code: '4000',
+      code: '930001',
+      name: 'Discount / Premium Collected',
       accountType: 'Income',
-    }))
-    expect(ensureChildAccountByName).toHaveBeenCalledWith(expect.objectContaining({
-      accountName: 'Discount / Premium Collected',
-      codePrefix: '93',
-      accountType: 'Income',
-      parentAccount: parent,
     }))
   })
 })

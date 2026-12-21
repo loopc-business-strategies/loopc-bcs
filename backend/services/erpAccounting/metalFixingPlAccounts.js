@@ -78,25 +78,16 @@ async function ensureDiscountPremiumCollectedAccount({
   user,
   currency,
   ensureAccountByCode,
-  ensureChildAccountByName,
   session = null,
 }) {
-  if (!ensureAccountByCode || !ensureChildAccountByName) return null
-  const parent = await ensureAccountByCode({
+  if (!ensureAccountByCode) return null
+  return ensureAccountByCode({
     user,
-    code: '4000',
-    name: 'Sales Revenue',
+    code: '930001',
+    name: 'Discount / Premium Collected',
     accountType: 'Income',
     currency,
     session,
-  })
-  return ensureChildAccountByName({
-    user,
-    parentAccount: parent,
-    accountType: 'Income',
-    accountName: 'Discount / Premium Collected',
-    codePrefix: '93',
-    currency,
   })
 }
 
