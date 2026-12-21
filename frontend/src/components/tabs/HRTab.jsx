@@ -155,7 +155,29 @@ function displayPhone(emp) {
   return phone
 }
 
-function employeeToForm(emp, { nextCode = '' } = {}) {
+function resolveSalaryForMonthKey(emp, monthKey) {
+  const history = Array.isArray(emp?.salaryHistory) ? emp.salaryHistory : []
+  if (history.length && monthKey) {
+    let matched = null
+    for (const entry of history) {
+      const m = String(entry?.effectiveMonth || '').trim()
+      if (m && m <= monthKey && (!matched || m >= matched.effectiveMonth)) {
+        matched = {
+          effectiveMonth: m,
+          salaryAgreed: entry.salaryAgreed ?? null,
+          rebate: entry.rebate ?? null,
+        }
+      }
+    }
+    if (matched) return { salaryAgreed: matched.salaryAgreed, rebate: matched.rebate }
+  }
+  return {
+    salaryAgreed: emp?.salaryAgreed ?? null,
+    rebate: emp?.rebate ?? null,
+  }
+}
+
+function employeeToForm(emp, { nextCode = '', effectiveMonth = '' } = {}) {
   if (!emp) {
     return {
       ...EMPTY_EMPLOYEE,
@@ -164,16 +186,19 @@ function employeeToForm(emp, { nextCode = '' } = {}) {
   }
   const rawPhone = emp.phoneNumber || ''
   const idNumber = emp.idNumber || ''
+  const { salaryAgreed, rebate } = effectiveMonth
+    ? resolveSalaryForMonthKey(emp, effectiveMonth)
+    : { salaryAgreed: emp.salaryAgreed, rebate: emp.rebate }
   return {
     name: emp.name || '',
     phoneNumber: looksLikeSameId(rawPhone, idNumber) ? '' : rawPhone,
     idNumber,
     employeeCode: emp.employeeCode || '',
     joiningDate: toDateInput(emp.joiningDate),
-    salaryAgreed: emp.salaryAgreed === null || emp.salaryAgreed === undefined ? '' : String(emp.salaryAgreed),
+    salaryAgreed: salaryAgreed === null || salaryAgreed === undefined ? '' : String(salaryAgreed),
     salaryCardNumber: emp.salaryCardNumber || '',
     lastIncrement: toDateInput(emp.lastIncrement),
-    rebate: emp.rebate === null || emp.rebate === undefined ? '' : String(emp.rebate),
+    rebate: rebate === null || rebate === undefined ? '' : String(rebate),
   }
 }
 
@@ -390,10 +415,11 @@ function EmployeeForm({
   employees = [],
   initialEmployee = null,
   nextEmployeeCode = '',
+  effectiveMonth = '',
 }) {
   const { t } = useLanguage()
   const isEdit = Boolean(initialEmployee?._id)
-  const [form, setForm] = useState(() => employeeToForm(initialEmployee, { nextCode: nextEmployeeCode }))
+  const [form, setForm] = useState(() => employeeToForm(initialEmployee, { nextCode: nextEmployeeCode, effectiveMonth }))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [duplicateEmployee, setDuplicateEmployee] = useState(null)
@@ -455,6 +481,7 @@ function EmployeeForm({
       const payload = buildEmployeePayload(form)
       let savedRes = null
       if (isEdit) {
+        if (effectiveMonth) payload.effectiveMonth = effectiveMonth
         savedRes = await hrAPI.updateEmployee(token, initialEmployee._id, payload)
       } else {
         savedRes = await hrAPI.createEmployee(token, payload)
@@ -1257,48 +1284,53 @@ function EmployeeList({ token, company }) {
     }
   }
 
-  const payrollRows = useMemo(() => payrollEmployees.map((emp) => {
-    const byId = monthMeta.statsById[String(emp._id)]
-    const byName = monthMeta.statsByName[normalizeName(emp.name)]
-    const workedDays = byId !== undefined ? byId : (byName !== undefined ? byName : 0)
-    const accumulated = prorateMonthlyAmount(
-      emp.salaryAgreed,
-      monthMeta.calendarDays,
-      workedDays,
-    )
-    const rebateAccumulated = prorateMonthlyAmount(
-      emp.rebate,
-      monthMeta.calendarDays,
-      workedDays,
-    )
-    const tax = computeTaxBreakdown(accumulated)
-    const collection = resolveRebateCollection(emp, filterYear, filterMonth)
-    return {
-      id: emp._id,
-      emp,
-      name: emp.name || '',
-      idNumber: emp.idNumber || '',
-      employeeCode: emp.employeeCode || '',
-      phoneNumber: emp.phoneNumber || '',
-      joiningDate: toDateInput(emp.joiningDate),
-      workedDays,
-      salaryAgreed: emp.salaryAgreed,
-      salaryCardNumber: emp.salaryCardNumber || '',
-      rebate: emp.rebate,
-      rebateAccumulated,
-      rebateCollected: collection.collected,
-      rebateCollectedAmount: collection.collected ? collection.amount : null,
-      rebateCollectedAt: collection.collectedAt,
-      salaryStatus: resolveSalaryStatus(emp, filterYear, filterMonth),
-      accumulated,
-      personalTax: tax.personalTax,
-      socialTax: tax.socialTax,
-      netPayable: tax.netPayable,
-    }
-  }), [payrollEmployees, monthMeta, filterYear, filterMonth])
+  const payrollRows = useMemo(() => {
+    const monthKey = payrollMonthKey(filterYear, filterMonth)
+    return payrollEmployees.map((emp) => {
+      const byId = monthMeta.statsById[String(emp._id)]
+      const byName = monthMeta.statsByName[normalizeName(emp.name)]
+      const workedDays = byId !== undefined ? byId : (byName !== undefined ? byName : 0)
+      const { salaryAgreed, rebate } = resolveSalaryForMonthKey(emp, monthKey)
+      const accumulated = prorateMonthlyAmount(
+        salaryAgreed,
+        monthMeta.calendarDays,
+        workedDays,
+      )
+      const rebateAccumulated = prorateMonthlyAmount(
+        rebate,
+        monthMeta.calendarDays,
+        workedDays,
+      )
+      const tax = computeTaxBreakdown(accumulated)
+      const collection = resolveRebateCollection(emp, filterYear, filterMonth)
+      return {
+        id: emp._id,
+        emp,
+        name: emp.name || '',
+        idNumber: emp.idNumber || '',
+        employeeCode: emp.employeeCode || '',
+        phoneNumber: emp.phoneNumber || '',
+        joiningDate: toDateInput(emp.joiningDate),
+        workedDays,
+        salaryAgreed,
+        salaryCardNumber: emp.salaryCardNumber || '',
+        rebate,
+        rebateAccumulated,
+        rebateCollected: collection.collected,
+        rebateCollectedAmount: collection.collected ? collection.amount : null,
+        rebateCollectedAt: collection.collectedAt,
+        salaryStatus: resolveSalaryStatus(emp, filterYear, filterMonth),
+        accumulated,
+        personalTax: tax.personalTax,
+        socialTax: tax.socialTax,
+        netPayable: tax.netPayable,
+      }
+    })
+  }, [payrollEmployees, monthMeta, filterYear, filterMonth])
 
   const upcomingRows = useMemo(() => {
     if (!payrollAsOf) return []
+    const monthKey = payrollMonthKey(filterYear, filterMonth)
     return employees
       .filter((emp) => {
         const joinKey = toDateInput(emp?.joiningDate)
@@ -1306,6 +1338,7 @@ function EmployeeList({ token, company }) {
       })
       .map((emp) => {
         const collection = resolveRebateCollection(emp, filterYear, filterMonth)
+        const { salaryAgreed, rebate } = resolveSalaryForMonthKey(emp, monthKey)
         return {
           id: emp._id,
           emp,
@@ -1316,9 +1349,9 @@ function EmployeeList({ token, company }) {
           phoneNumber: emp.phoneNumber || '',
           joiningDate: toDateInput(emp.joiningDate),
           workedDays: 0,
-          salaryAgreed: emp.salaryAgreed,
+          salaryAgreed,
           salaryCardNumber: emp.salaryCardNumber || '',
-          rebate: emp.rebate,
+          rebate,
           rebateAccumulated: null,
           rebateCollected: collection.collected,
           rebateCollectedAmount: collection.collected ? collection.amount : null,
@@ -1662,6 +1695,7 @@ function EmployeeList({ token, company }) {
           employees={employees}
           initialEmployee={formMode === 'create' ? null : formMode}
           nextEmployeeCode={formMode === 'create' ? nextEmployeeCode(employees) : ''}
+          effectiveMonth={payrollMonthKey(filterYear, filterMonth)}
           onSave={(savedRes) => {
             setFormMode(null)
             handleRefresh()
@@ -1917,10 +1951,10 @@ function EmployeeList({ token, company }) {
                       <td className={`${TD} truncate`} style={CELL_PAD} title={emp.employeeCode || ''}>{emp.employeeCode || '—'}</td>
                       <td className={`${TD} truncate`} style={CELL_PAD} title={displayPhone(emp)}>{displayPhone(emp)}</td>
                       <td className={TD} style={CELL_PAD}>{formatDateDisplay(emp.joiningDate)}</td>
-                      <td className={TD_MONEY} style={CELL_PAD}>{formatMoney(emp.salaryAgreed)}</td>
+                      <td className={TD_MONEY} style={CELL_PAD}>{formatMoney(row.salaryAgreed)}</td>
                       <td className={`${TD} truncate font-mono tabular-nums`} style={CELL_PAD} title={emp.salaryCardNumber || ''}>{emp.salaryCardNumber || '—'}</td>
                       <td className={TD} style={CELL_PAD}>{formatDateDisplay(emp.lastIncrement)}</td>
-                      <td className={TD_RIGHT} style={CELL_PAD}>{formatMoney(emp.rebate)}</td>
+                      <td className={TD_RIGHT} style={CELL_PAD}>{formatMoney(row.rebate)}</td>
                       <td className={TD_MONEY} style={CELL_PAD}>
                         {collected ? formatMoney(row.rebateCollectedAmount) : '—'}
                       </td>

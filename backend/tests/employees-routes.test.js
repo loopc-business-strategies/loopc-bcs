@@ -431,6 +431,47 @@ describe('HR employees routes', () => {
     expect(second.body.existingEmployeeId).toBe(String(first.body.employee._id))
   })
 
+  test('updating salary with effectiveMonth preserves previous months in salaryHistory', async () => {
+    const hrHead = await createUser({ role: 'department_head', department: 'hr' })
+    const auth = `Bearer ${tokenFor(hrHead)}`
+    const emp = await createEmployee({
+      department: 'hr',
+      employeeCode: 'EMP-015',
+      joiningDate: new Date('2026-10-01T00:00:00.000Z'),
+      salaryAgreed: 5650000,
+      rebate: 100000,
+    })
+
+    // Raise salary in December 2026 — November must stay 5,650,000
+    const decRes = await request(app)
+      .put(`/api/hr/employees/${emp._id.toString()}`)
+      .set('Authorization', auth)
+      .send({ salaryAgreed: 11200000, effectiveMonth: '2026-12' })
+
+    expect(decRes.status).toBe(200)
+    expect(decRes.body.employee.salaryAgreed).toBe(11200000)
+    expect(decRes.body.employee.salaryHistory).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ effectiveMonth: '2026-10', salaryAgreed: 5650000, rebate: 100000 }),
+        expect.objectContaining({ effectiveMonth: '2026-12', salaryAgreed: 11200000, rebate: 100000 }),
+      ]),
+    )
+
+    // Adjusting November 2026 must not overwrite December 2026
+    const novRes = await request(app)
+      .put(`/api/hr/employees/${emp._id.toString()}`)
+      .set('Authorization', auth)
+      .send({ salaryAgreed: 6000000, effectiveMonth: '2026-11' })
+
+    expect(novRes.status).toBe(200)
+    expect(novRes.body.employee.salaryAgreed).toBe(11200000)
+    expect(novRes.body.employee.salaryHistory.map((h) => [h.effectiveMonth, h.salaryAgreed])).toEqual([
+      ['2026-10', 5650000],
+      ['2026-11', 6000000],
+      ['2026-12', 11200000],
+    ])
+  })
+
   test('GET /:id/qr re-shows the same badge without invalidating it; revoke clears it', async () => {
     const prevKey = process.env.EMAIL_TOKEN_ENCRYPTION_KEY
     process.env.EMAIL_TOKEN_ENCRYPTION_KEY = 'test-qr-encryption-key'

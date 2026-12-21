@@ -89,6 +89,17 @@ const employeeSchema = new mongoose.Schema(
     salaryCardNumber: { type: String, trim: true, default: '' },
     lastIncrement: { type: Date, default: null },
     rebate: { type: Number, default: null },
+    /** Effective-month salary & rebate history so edits never retroactively alter previous months */
+    salaryHistory: {
+      type: [{
+        effectiveMonth: { type: String, trim: true, required: true },
+        salaryAgreed: { type: Number, default: null },
+        rebate: { type: Number, default: null },
+        updatedAt: { type: Date, default: Date.now },
+        _id: false,
+      }],
+      default: [],
+    },
     /** YYYY-MM keys when rebate was marked collected for that payroll month */
     rebateCollectedMonths: { type: [String], default: [] },
     /** Per-month actual rebate collections (amount + date); kept in sync with rebateCollectedMonths */

@@ -83,6 +83,92 @@ function decryptEmployeeQrToken(encoded) {
   }
 }
 
+function currentMonthKey() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+function toMonthKey(value) {
+  if (!value) return null
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return null
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function buildInitialSalaryHistory(payload) {
+  const salaryAgreed = payload.salaryAgreed ?? null
+  const rebate = payload.rebate ?? null
+  if (salaryAgreed === null && rebate === null) return []
+  const effectiveMonth = toMonthKey(payload.joiningDate) || currentMonthKey()
+  return [{ effectiveMonth, salaryAgreed, rebate, updatedAt: new Date() }]
+}
+
+function applySalaryHistoryUpdate(before, payload, rawEffectiveMonth) {
+  const hasSalary = Object.prototype.hasOwnProperty.call(payload, 'salaryAgreed')
+  const hasRebate = Object.prototype.hasOwnProperty.call(payload, 'rebate')
+  if (!hasSalary && !hasRebate) return
+
+  const raw = String(rawEffectiveMonth || '').trim()
+  const effectiveMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : currentMonthKey()
+
+  const existingHistory = Array.isArray(before.salaryHistory)
+    ? before.salaryHistory
+        .filter((e) => e && e.effectiveMonth)
+        .map((e) => ({
+          effectiveMonth: String(e.effectiveMonth).trim(),
+          salaryAgreed: e.salaryAgreed ?? null,
+          rebate: e.rebate ?? null,
+          updatedAt: e.updatedAt || new Date(),
+        }))
+        .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))
+    : []
+
+  const resolveAt = (history, month) => {
+    let matched = null
+    for (const entry of history) {
+      if (entry.effectiveMonth <= month) matched = entry
+    }
+    if (matched) return { salaryAgreed: matched.salaryAgreed ?? null, rebate: matched.rebate ?? null }
+    return { salaryAgreed: before.salaryAgreed ?? null, rebate: before.rebate ?? null }
+  }
+
+  const prevAtMonth = resolveAt(existingHistory, effectiveMonth)
+  const nextSalary = hasSalary ? (payload.salaryAgreed ?? null) : prevAtMonth.salaryAgreed
+  const nextRebate = hasRebate ? (payload.rebate ?? null) : prevAtMonth.rebate
+
+  if (existingHistory.length === 0 && nextSalary === prevAtMonth.salaryAgreed && nextRebate === prevAtMonth.rebate) {
+    return
+  }
+
+  const nextHistory = [...existingHistory]
+  if (nextHistory.length === 0 && (before.salaryAgreed != null || before.rebate != null)) {
+    const joinMonth = toMonthKey(before.joiningDate)
+    const baselineMonth = joinMonth && joinMonth < effectiveMonth ? joinMonth : '0000-01'
+    nextHistory.push({
+      effectiveMonth: baselineMonth,
+      salaryAgreed: before.salaryAgreed ?? null,
+      rebate: before.rebate ?? null,
+      updatedAt: before.updatedAt || new Date(),
+    })
+  }
+
+  const idx = nextHistory.findIndex((e) => e.effectiveMonth === effectiveMonth)
+  const entry = {
+    effectiveMonth,
+    salaryAgreed: nextSalary,
+    rebate: nextRebate,
+    updatedAt: new Date(),
+  }
+  if (idx >= 0) nextHistory[idx] = entry
+  else nextHistory.push(entry)
+  nextHistory.sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))
+
+  const latest = nextHistory[nextHistory.length - 1]
+  payload.salaryHistory = nextHistory
+  payload.salaryAgreed = latest.salaryAgreed
+  payload.rebate = latest.rebate
+}
+
 const PAYSLIP_SHARE_FOLDER = 'payslip-shares'
 const PAYSLIP_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -191,6 +277,7 @@ const optionalProfileFields = {
   rebate:       Joi.alternatives().try(Joi.number().min(0), Joi.valid(null), Joi.string().trim().allow('')).optional(),
   remarks:      Joi.string().trim().allow('').max(1000).optional(),
   floorDepartment: Joi.string().trim().allow('').max(80).optional(),
+  effectiveMonth: Joi.string().trim().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).allow('').optional(),
 }
 
 const employeeCodeJoi = Joi.string().trim().allow('').max(40).custom((value, helpers) => {
@@ -640,6 +727,8 @@ router.post('/', protect, requireHrUnlocked, validateBody(createEmployeeSchema),
       payload.qrTokenHash = crypto.createHash('sha256').update(rawQrToken).digest('hex')
       payload.qrTokenEnc = encryptEmployeeQrToken(rawQrToken)
       payload.qrIssuedAt = qrIssuedAt
+      const initialHistory = buildInitialSalaryHistory(payload)
+      if (initialHistory.length) payload.salaryHistory = initialHistory
       try {
         const employee = await TenantEmployee.create(payload)
         const qrDataUrl = await QRCode.toDataURL(rawQrToken, { width: 280, margin: 2 })
@@ -747,6 +836,7 @@ router.put('/:id', protect, requireHrUnlocked, validateParams(employeeIdParam), 
     if (await rejectIfIdentityConflict(res, TenantEmployee, payload, existingEmployee._id)) return
 
     const before = existingEmployee.toObject()
+    applySalaryHistoryUpdate(before, payload, req.body?.effectiveMonth)
     const employee = await TenantEmployee.findByIdAndUpdate(req.params.id, payload, { returnDocument: 'after', runValidators: true })
     if (!employee) return res.status(404).json({ success: false, message: 'Employee not found.' })
 
