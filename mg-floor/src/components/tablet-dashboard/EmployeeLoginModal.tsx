@@ -138,7 +138,15 @@ export function EmployeeLoginModal({ visible, onClose, initialDepartment = '', o
     run(async () => {
       const token = String(rawCode ?? qrInput).trim()
       if (!token) throw new Error('Scan or enter an employee QR badge.')
-      await loginWithQr(token, { floorDepartment: selectedDept || undefined })
+      try {
+        await loginWithQr(token, { floorDepartment: selectedDept || undefined })
+      } catch (err) {
+        const kind = toApiError(err).kind
+        if (kind === 'TIMEOUT' || kind === 'NETWORK_ERROR') {
+          throw new Error('No response from server. Check the tablet Wi-Fi and scan again.')
+        }
+        throw err
+      }
       if (selectedDept && onDepartmentSelected) onDepartmentSelected(selectedDept)
       dismiss()
     })

@@ -36,6 +36,7 @@ const getSalaryAssignment = async (_token, id) => (await axios.get(`${BASE}/${id
 const putSalaryAssignment = async (_token, id, data) => (await axios.put(`${BASE}/${id}/salary-assignment`, data)).data
 const getEmployeeRemarks = async (_token, id) => (await axios.get(`${BASE}/${id}/remarks`)).data
 const addEmployeeRemark = async (_token, id, data) => (await axios.post(`${BASE}/${id}/remarks`, data)).data
+const getEmployeeQr = async (_token, id) => (await axios.get(`${BASE}/${id}/qr`)).data
 const generateEmployeeQr = async (_token, id) => (await axios.post(`${BASE}/${id}/qr`)).data
 const revokeEmployeeQr = async (_token, id) => (await axios.delete(`${BASE}/${id}/qr`)).data
 const bulkGenerateEmployeeQr = async (_token, opts = { onlyMissing: true }) =>
@@ -106,6 +107,7 @@ const hrAPI = {
   putSalaryAssignment,
   getEmployeeRemarks,
   addEmployeeRemark,
+  getEmployeeQr,
   generateEmployeeQr,
   revokeEmployeeQr,
   bulkGenerateEmployeeQr,

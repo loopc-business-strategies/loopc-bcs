@@ -63,6 +63,25 @@ const { parseOffsetPagination } = require('../utils/pagination')
 const { persistUploadedFile, discardUploadedTempFile } = require('../services/uploadFileStore')
 const { createDiskUpload, resolveUploadDir } = require('../services/erpAccounting/uploadMiddleware')
 const { getTenantsForApi } = require('../config/tenantRegistry')
+const { encryptToken, decryptToken, isTokenEncryptionConfigured } = require('../utils/tokenEncryption')
+
+function encryptEmployeeQrToken(rawToken) {
+  if (!isTokenEncryptionConfigured()) return undefined
+  try {
+    return encryptToken(rawToken)
+  } catch {
+    return undefined
+  }
+}
+
+function decryptEmployeeQrToken(encoded) {
+  if (!encoded || !isTokenEncryptionConfigured()) return null
+  try {
+    return decryptToken(encoded)
+  } catch {
+    return null
+  }
+}
 
 const PAYSLIP_SHARE_FOLDER = 'payslip-shares'
 const PAYSLIP_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -619,6 +638,7 @@ router.post('/', protect, requireHrUnlocked, validateBody(createEmployeeSchema),
       const rawQrToken = `mgemp_${crypto.randomBytes(24).toString('hex')}`
       const qrIssuedAt = new Date()
       payload.qrTokenHash = crypto.createHash('sha256').update(rawQrToken).digest('hex')
+      payload.qrTokenEnc = encryptEmployeeQrToken(rawQrToken)
       payload.qrIssuedAt = qrIssuedAt
       try {
         const employee = await TenantEmployee.create(payload)
@@ -864,7 +884,7 @@ router.delete('/:id', protect, requireHrUnlocked, validateParams(employeeIdParam
       { _id: employee._id },
       {
         $set: { status: 'TERMINATED', qrIssuedAt: null },
-        $unset: { qrTokenHash: 1 },
+        $unset: { qrTokenHash: 1, qrTokenEnc: 1 },
       },
       { strict: false },
     )
@@ -1245,6 +1265,7 @@ router.post('/qr/bulk-generate', protect, requireHrUnlocked, validateBody(bulkQr
     for (const emp of employees) {
       const rawToken = `mgemp_${crypto.randomBytes(24).toString('hex')}`
       emp.qrTokenHash = hashEmployeeQrToken(rawToken)
+      emp.qrTokenEnc = encryptEmployeeQrToken(rawToken)
       emp.qrIssuedAt = issuedAt
       await emp.save({ validateBeforeSave: false })
       const qrDataUrl = await QRCode.toDataURL(rawToken, { width: 220, margin: 2 })
@@ -1276,6 +1297,44 @@ router.post('/qr/bulk-generate', protect, requireHrUnlocked, validateBody(bulkQr
   }
 })
 
+// GET /api/hr/employees/:id/qr — show the current badge without changing it
+router.get('/:id/qr', protect, requireHrUnlocked, validateParams(employeeIdParam), async (req, res) => {
+  try {
+    if (!canManageEmployees(req.user)) {
+      return res.status(403).json({ success: false, message: 'You do not have permission to view employee QR badges.' })
+    }
+    const TenantEmployee = await Employee.getTenantModel(req.tenant)
+    const emp = await TenantEmployee.findOne({ _id: req.params.id, isDeleted: { $ne: true } })
+      .select('+qrTokenHash +qrTokenEnc')
+    if (!emp) {
+      return res.status(404).json({ success: false, message: 'Employee not found.' })
+    }
+    const hasBadge = Boolean(emp.qrTokenHash)
+    const rawToken = hasBadge ? decryptEmployeeQrToken(emp.qrTokenEnc) : null
+    if (!rawToken || hashEmployeeQrToken(rawToken) !== emp.qrTokenHash) {
+      return res.json({ success: true, existing: false, hasBadge })
+    }
+    const qrDataUrl = await QRCode.toDataURL(rawToken, { width: 280, margin: 2 })
+    res.json({
+      success: true,
+      existing: true,
+      hasBadge: true,
+      qrToken: rawToken,
+      qrDataUrl,
+      qrIssuedAt: emp.qrIssuedAt ? new Date(emp.qrIssuedAt).toISOString() : null,
+      employee: {
+        id: emp._id,
+        name: emp.name,
+        employeeCode: emp.employeeCode || '',
+        department: emp.department || '',
+        floorDepartment: emp.floorDepartment || '',
+      },
+    })
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error.' })
+  }
+})
+
 // POST /api/hr/employees/:id/qr — generate (or regenerate) a single employee's QR badge
 router.post('/:id/qr', protect, requireHrUnlocked, validateParams(employeeIdParam), async (req, res) => {
   try {
@@ -1290,6 +1349,7 @@ router.post('/:id/qr', protect, requireHrUnlocked, validateParams(employeeIdPara
     const rawToken = `mgemp_${crypto.randomBytes(24).toString('hex')}`
     const issuedAt = new Date()
     emp.qrTokenHash = hashEmployeeQrToken(rawToken)
+    emp.qrTokenEnc = encryptEmployeeQrToken(rawToken)
     emp.qrIssuedAt = issuedAt
     await emp.save({ validateBeforeSave: false })
     const qrDataUrl = await QRCode.toDataURL(rawToken, { width: 280, margin: 2 })
@@ -1330,6 +1390,7 @@ router.delete('/:id/qr', protect, requireHrUnlocked, validateParams(employeeIdPa
       return res.status(404).json({ success: false, message: 'Employee not found.' })
     }
     emp.qrTokenHash = undefined
+    emp.qrTokenEnc = undefined
     emp.qrIssuedAt = null
     await emp.save({ validateBeforeSave: false })
 

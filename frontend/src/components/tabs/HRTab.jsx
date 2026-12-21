@@ -828,6 +828,8 @@ const TD_RIGHT = `${TD} text-right tabular-nums`
 const TD_MONEY = 'whitespace-nowrap align-middle text-right text-sm font-medium tabular-nums text-slate-800'
 const CELL_PAD = { padding: '0.35rem 0.5rem' }
 const DEFAULT_TABLE_SORT = { key: 'employeeCode', dir: 'asc' }
+const QR_REGENERATE_WARNING = 'Generating a new QR badge will stop this employee\'s current badge and any photos of it from working. Continue?'
+const QR_LEGACY_REGENERATE_WARNING = 'This employee already has a QR badge that cannot be re-displayed. Generating a new one will stop their current badge and any photos of it from working. Continue?'
 
 const KPI_ICONS = [
   IconUsers,
@@ -974,12 +976,22 @@ function EmployeeList({ token, company }) {
   const [qrBadgeModal, setQrBadgeModal] = useState(null)
   const [qrBusyId, setQrBusyId] = useState(null)
   const [qrRevoking, setQrRevoking] = useState(false)
+  const [qrRegenerating, setQrRegenerating] = useState(false)
   const [bulkQrBadges, setBulkQrBadges] = useState(null)
   const [bulkQrBusy, setBulkQrBusy] = useState(false)
   const [qrScanOpen, setQrScanOpen] = useState(false)
   const [payslipRow, setPayslipRow] = useState(null)
   const [deleteBusyId, setDeleteBusyId] = useState(null)
   const structured = isStructuredPayrollEnabled(company)
+
+  const issueEmployeeQr = async (empId) => {
+    const res = await hrAPI.generateEmployeeQr(token, empId)
+    if (!res?.qrToken && !res?.qrDataUrl) {
+      setError('QR badge response was empty. Please try again.')
+      return
+    }
+    setQrBadgeModal(res)
+  }
 
   const handleGenerateEmployeeQr = async (emp) => {
     if (!hrWritable) {
@@ -990,16 +1002,32 @@ function EmployeeList({ token, company }) {
     setQrBusyId(emp._id)
     setError('')
     try {
-      const res = await hrAPI.generateEmployeeQr(token, emp._id)
-      if (!res?.qrToken && !res?.qrDataUrl) {
-        setError('QR badge response was empty. Please try again.')
+      const current = await hrAPI.getEmployeeQr(token, emp._id)
+      if (current?.existing) {
+        setQrBadgeModal(current)
         return
       }
-      setQrBadgeModal(res)
+      if (current?.hasBadge && !window.confirm(QR_LEGACY_REGENERATE_WARNING)) return
+      await issueEmployeeQr(emp._id)
     } catch (err) {
-      setError(err?.response?.data?.message || 'Failed to generate employee QR badge.')
+      setError(err?.response?.data?.message || 'Failed to open employee QR badge.')
     } finally {
       setQrBusyId(null)
+    }
+  }
+
+  const handleRegenerateEmployeeQr = async () => {
+    const empId = qrBadgeModal?.employee?.id
+    if (!empId || qrRegenerating) return
+    if (!window.confirm(QR_REGENERATE_WARNING)) return
+    setQrRegenerating(true)
+    setError('')
+    try {
+      await issueEmployeeQr(empId)
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to regenerate employee QR badge.')
+    } finally {
+      setQrRegenerating(false)
     }
   }
 
@@ -1967,7 +1995,7 @@ function EmployeeList({ token, company }) {
                             disabled={qrBusyId === emp._id}
                             className={`${ACTION_BTN} border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 disabled:opacity-50 ${!hrWritable ? 'opacity-50' : ''}`}
                             aria-label={`QR badge for ${emp.name}`}
-                            title={!hrWritable ? 'HR module is locked — unlock to open QR badge' : 'Generate / view personal QR badge'}
+                            title={!hrWritable ? 'HR module is locked — unlock to open QR badge' : 'View / print personal QR badge'}
                           >
                             {qrBusyId === emp._id ? (
                               <span className="text-[10px] font-bold">...</span>
@@ -2032,6 +2060,8 @@ function EmployeeList({ token, company }) {
         onClose={() => setQrBadgeModal(null)}
         onRevoke={handleRevokeEmployeeQr}
         revoking={qrRevoking}
+        onRegenerate={handleRegenerateEmployeeQr}
+        regenerating={qrRegenerating}
       />
       <BulkEmployeeQrModal
         badges={bulkQrBadges}

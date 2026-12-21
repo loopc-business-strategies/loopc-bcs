@@ -125,6 +125,12 @@ const employeeSchema = new mongoose.Schema(
       select: false,
       default: undefined,
     },
+    // Encrypted raw token so HR can re-display the same badge without invalidating it
+    qrTokenEnc: {
+      type: String,
+      select: false,
+      default: undefined,
+    },
     qrIssuedAt: {
       type: Date,
       default: null,

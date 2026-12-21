@@ -62,7 +62,7 @@ const BTN_BASE = {
   lineHeight: 1.2,
 }
 
-export function SingleEmployeeQrModal({ badge, onClose, onRevoke, revoking }) {
+export function SingleEmployeeQrModal({ badge, onClose, onRevoke, revoking, onRegenerate, regenerating }) {
   const [copied, setCopied] = useState(false)
   if (!badge) return null
 
@@ -193,6 +193,23 @@ export function SingleEmployeeQrModal({ badge, onClose, onRevoke, revoking }) {
               Print Badge
             </button>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {onRegenerate && (
+            <button
+              type="button"
+              disabled={regenerating || revoking}
+              onClick={onRegenerate}
+              style={{
+                ...BTN_BASE,
+                border: '1px solid #fed7aa',
+                background: '#fff7ed',
+                color: '#c2410c',
+                opacity: regenerating || revoking ? 0.5 : 1,
+              }}
+            >
+              {regenerating ? 'Regenerating...' : 'Regenerate'}
+            </button>
+          )}
           {onRevoke && (
             <button
               type="button"
@@ -209,6 +226,7 @@ export function SingleEmployeeQrModal({ badge, onClose, onRevoke, revoking }) {
               {revoking ? 'Revoking...' : 'Revoke QR'}
             </button>
           )}
+          </div>
         </div>
       </div>
     </div>

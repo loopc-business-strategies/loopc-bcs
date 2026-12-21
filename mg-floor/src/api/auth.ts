@@ -46,6 +46,7 @@ export async function loginWithQr(qrToken: string, floorDepartment?: string) {
   const data = await apiRequest<LoginResponse>('/api/auth/qr-login', {
     method: 'POST',
     token: null,
+    retrySafeGet: true,
     body: {
       qrToken: qrToken.trim(),
       company: MG_TENANT,

@@ -431,6 +431,55 @@ describe('HR employees routes', () => {
     expect(second.body.existingEmployeeId).toBe(String(first.body.employee._id))
   })
 
+  test('GET /:id/qr re-shows the same badge without invalidating it; revoke clears it', async () => {
+    const prevKey = process.env.EMAIL_TOKEN_ENCRYPTION_KEY
+    process.env.EMAIL_TOKEN_ENCRYPTION_KEY = 'test-qr-encryption-key'
+    try {
+      const hrHead = await createUser({ role: 'department_head', department: 'hr' })
+      const employee = await createEmployee({ department: 'hr', employeeCode: 'EMP-301', floorDepartment: 'assembly' })
+      const auth = `Bearer ${tokenFor(hrHead)}`
+      const id = employee._id.toString()
+
+      const none = await request(app).get(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      expect(none.status).toBe(200)
+      expect(none.body).toMatchObject({ existing: false, hasBadge: false })
+
+      const issued = await request(app).post(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      expect(issued.status).toBe(200)
+
+      const TenantEmployee = await Employee.getTenantModel(TEST_TENANT)
+      const hashBefore = (await TenantEmployee.findById(id).select('+qrTokenHash')).qrTokenHash
+
+      const view1 = await request(app).get(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      const view2 = await request(app).get(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      expect(view1.body.existing).toBe(true)
+      expect(view1.body.qrToken).toBe(issued.body.qrToken)
+      expect(view2.body.qrToken).toBe(issued.body.qrToken)
+      expect(view1.body.qrDataUrl).toMatch(/^data:image\/png;base64,/)
+
+      const hashAfter = (await TenantEmployee.findById(id).select('+qrTokenHash')).qrTokenHash
+      expect(hashAfter).toBe(hashBefore)
+
+      const login = await request(app)
+        .post('/api/auth/qr-login')
+        .set('X-Client', 'mg-floor')
+        .send({ qrToken: view2.body.qrToken, company: TEST_TENANT, floorDepartment: 'assembly' })
+      expect(login.status).toBe(200)
+
+      const revoked = await request(app).delete(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      expect(revoked.status).toBe(200)
+      const afterRevoke = await TenantEmployee.findById(id).select('+qrTokenHash +qrTokenEnc')
+      expect(afterRevoke.qrTokenHash).toBeFalsy()
+      expect(afterRevoke.qrTokenEnc).toBeFalsy()
+
+      const gone = await request(app).get(`/api/hr/employees/${id}/qr`).set('Authorization', auth)
+      expect(gone.body).toMatchObject({ existing: false, hasBadge: false })
+    } finally {
+      if (prevKey === undefined) delete process.env.EMAIL_TOKEN_ENCRYPTION_KEY
+      else process.env.EMAIL_TOKEN_ENCRYPTION_KEY = prevKey
+    }
+  })
+
   test('delete soft-archives employee; recreate-by-id reactivates same record', async () => {
     const hrHead = await createUser({ role: 'department_head', department: 'hr' })
     const created = await request(app)
