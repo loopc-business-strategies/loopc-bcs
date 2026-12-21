@@ -19,6 +19,8 @@ import { isStructuredPayrollEnabled } from '../../config/tenantBranding'
 import EmployeeProfileDrawer from './hr/EmployeeProfileDrawer'
 import AttendanceLogPanel from './hr/AttendanceLogPanel'
 import { resolveSalaryForMonthKey } from './hr/salaryForMonth'
+import { getWorkingTodayEmployees, partitionRebateEmployees } from './hr/summaryEmployeeLists'
+import SummaryEmployeeListModal from './hr/SummaryEmployeeListModal'
 import HrActivityLogPanel from './hr/HrActivityLogPanel'
 import RemarksPanel from './hr/RemarksPanel'
 import { downloadPayrollPdf } from './hr/payrollPdfExport'
@@ -850,13 +852,16 @@ const KPI_ICONS = [
   IconTrend,
 ]
 
-function KpiCard({ label, value, money, icon: Icon }) {
+function KpiCard({ label, value, money, icon: Icon, onClick }) {
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <div
-      className="flex min-h-[52px] flex-col justify-between rounded-lg border border-slate-200 bg-white shadow-sm"
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`flex min-h-[52px] flex-col justify-between rounded-lg border border-slate-200 bg-white text-left shadow-sm${onClick ? ' cursor-pointer transition hover:border-slate-300 hover:shadow' : ''}`}
       style={{ padding: '0.5rem 0.625rem' }}
     >
-      <div className="flex items-start justify-between gap-1.5">
+      <div className="flex w-full items-start justify-between gap-1.5">
         <p className="min-w-0 text-[9px] font-semibold uppercase leading-snug tracking-[0.05em] text-slate-500">{label}</p>
         <span
           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
@@ -868,7 +873,7 @@ function KpiCard({ label, value, money, icon: Icon }) {
       <p className="text-base font-semibold tabular-nums leading-none tracking-tight text-slate-900">
         {money ? formatMoney(value) : value}
       </p>
-    </div>
+    </Tag>
   )
 }
 
@@ -1086,6 +1091,30 @@ function EmployeeList({ token, company }) {
       if (isMounted()) setMonthLoading(false)
     }
   }, [token, t])
+
+  const [workingToday, setWorkingToday] = useState({ date: '', rows: [], loading: false })
+  const [summaryModalMode, setSummaryModalMode] = useState(null)
+
+  const loadWorkingToday = useCallback(async (isMounted = () => true) => {
+    setWorkingToday((prev) => ({ ...prev, loading: true }))
+    try {
+      const data = await attendanceAPI.getSummary(token)
+      if (!isMounted()) return
+      setWorkingToday({
+        date: data?.summary?.date || '',
+        rows: Array.isArray(data?.rows) ? data.rows : [],
+        loading: false,
+      })
+    } catch {
+      if (isMounted()) setWorkingToday((prev) => ({ ...prev, loading: false }))
+    }
+  }, [token])
+
+  useEffect(() => {
+    let mounted = true
+    loadWorkingToday(() => mounted)
+    return () => { mounted = false }
+  }, [loadWorkingToday])
 
   const loadEmployees = useCallback(async (isMounted = () => true) => {
     setLoading(true)
@@ -1367,9 +1396,29 @@ function EmployeeList({ token, company }) {
     return rows
   }, [payrollRows, upcomingRows, showUpcoming, searchQuery, filterYear, filterMonth, tableSort, monthMeta.to])
 
-  const payrollTotals = useMemo(
-    () => sumPayrollTotals(filteredPayrollRows.filter((row) => !row.upcoming)),
+  const activePayrollRows = useMemo(
+    () => filteredPayrollRows.filter((row) => !row.upcoming),
     [filteredPayrollRows],
+  )
+
+  const payrollTotals = useMemo(
+    () => sumPayrollTotals(activePayrollRows),
+    [activePayrollRows],
+  )
+
+  const employeeById = useMemo(
+    () => new Map(employees.map((e) => [String(e._id), e])),
+    [employees],
+  )
+
+  const workingTodayEmployees = useMemo(
+    () => getWorkingTodayEmployees(workingToday.rows, employeeById),
+    [workingToday.rows, employeeById],
+  )
+
+  const rebateBuckets = useMemo(
+    () => partitionRebateEmployees(activePayrollRows),
+    [activePayrollRows],
   )
 
   const allWorkedDaysZero = useMemo(
@@ -1379,8 +1428,27 @@ function EmployeeList({ token, company }) {
 
   const summaryCards = [
     { label: t('totalEmployees'), value: payrollTotals.employeeCount, money: false },
-    { label: t('employeesWithRebate'), value: payrollTotals.employeesWithRebate, money: false },
-    { label: t('employeesWithoutRebate'), value: payrollTotals.employeesWithoutRebate, money: false },
+    {
+      label: 'EMPLOYEES WORKING TODAY',
+      value: workingTodayEmployees.length,
+      money: false,
+      onClick: () => {
+        loadWorkingToday()
+        setSummaryModalMode('working_today')
+      },
+    },
+    {
+      label: t('employeesWithRebate'),
+      value: payrollTotals.employeesWithRebate,
+      money: false,
+      onClick: () => setSummaryModalMode('with_rebate'),
+    },
+    {
+      label: t('employeesWithoutRebate'),
+      value: payrollTotals.employeesWithoutRebate,
+      money: false,
+      onClick: () => setSummaryModalMode('without_rebate'),
+    },
     { label: t('grossTotalSalary'), value: payrollTotals.gross, money: true },
     { label: t('totalPersonalTax'), value: payrollTotals.personalTax, money: true },
     { label: t('totalSocialTax'), value: payrollTotals.socialTax, money: true },
@@ -1492,6 +1560,7 @@ function EmployeeList({ token, company }) {
     loadEmployees(() => mounted)
     loadMonthStats(filterYear, filterMonth, () => mounted)
     loadPayrollEmployees(payrollAsOf, () => mounted)
+    loadWorkingToday(() => mounted)
   }
 
   const countBadge = filteredPayrollRows.length !== employees.length
@@ -1798,6 +1867,7 @@ function EmployeeList({ token, company }) {
               value={card.value}
               money={card.money}
               icon={KPI_ICONS[i] || IconCash}
+              onClick={card.onClick}
             />
           ))}
         </div>
@@ -2082,8 +2152,46 @@ function EmployeeList({ token, company }) {
       />
       <QrAttendanceScanModal
         open={qrScanOpen}
-        onClose={() => setQrScanOpen(false)}
+        onClose={() => {
+          setQrScanOpen(false)
+          loadWorkingToday()
+        }}
         token={token}
+      />
+      <SummaryEmployeeListModal
+        mode={summaryModalMode}
+        subtitle={
+          summaryModalMode === 'working_today'
+            ? (workingToday.date ? `Attendance date: ${workingToday.date}` : '')
+            : `Payroll period: ${payrollMonthKey(filterYear, filterMonth)}`
+        }
+        employees={
+          summaryModalMode === 'working_today'
+            ? workingTodayEmployees
+            : summaryModalMode === 'with_rebate'
+              ? rebateBuckets.withRebate
+              : rebateBuckets.withoutRebate
+        }
+        loading={summaryModalMode === 'working_today' ? workingToday.loading : loading}
+        onClose={() => setSummaryModalMode(null)}
+        onViewProfile={(empId) => {
+          setSummaryModalMode(null)
+          setProfileId(empId)
+        }}
+        onEditEmployee={async (emp) => {
+          setSummaryModalMode(null)
+          const fromList = employees.find((e) => String(e._id) === String(emp.employeeId))
+          if (fromList) {
+            setFormMode(fromList)
+            return
+          }
+          try {
+            const data = await hrAPI.getEmployee(token, emp.employeeId)
+            if (data?.employee) setFormMode(data.employee)
+          } catch {
+            setError(t('failedLoadEmployees'))
+          }
+        }}
       />
       {payslipRow ? (
         <EmployeePayslipModal

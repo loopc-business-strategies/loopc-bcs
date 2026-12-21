@@ -331,4 +331,76 @@ describe('Attendance month-stats + MTD salary (5 worked days)', () => {
     expect(after).toHaveLength(1)
     expect(after[0].date).toBe('2026-10-15T00:00:00.000Z')
   })
+
+  test('GET /api/attendance/summary returns exact workingToday count and rows matched by employeeId without duplicates or archived/absent/leave', async () => {
+    const TenantEmployee = await Employee.getTenantModel(TEST_TENANT)
+    const TenantAttendance = await AttendanceRecord.getTenantModel(TEST_TENANT)
+    const hrHead = await User.create({
+      name: 'hr-head-working',
+      email: 'hr-head-working@example.com',
+      password: 'password123',
+      role: 'department_head',
+      department: 'hr',
+    })
+    const token = tokenFor(hrHead)
+    const today = '2026-12-21'
+
+    const presentEmps = await TenantEmployee.insertMany(
+      Array.from({ length: 34 }, (_, i) => ({
+        name: `Present Worker ${i + 1}`,
+        employeeCode: `EMP-${String(i + 1).padStart(3, '0')}`,
+        idNumber: `ID-P-${i + 1}`,
+        department: i % 2 === 0 ? 'hr' : 'sales',
+        phoneNumber: `+9989011100${String(i).padStart(2, '0')}`,
+        joiningDate: new Date('2026-05-01T00:00:00.000Z'),
+      })),
+    )
+
+    const [absentEmp, leaveEmp, archivedEmp] = await TenantEmployee.insertMany([
+      { name: 'Absent Worker', employeeCode: 'EMP-901', idNumber: 'ID-A-1', department: 'hr', joiningDate: new Date('2026-05-01T00:00:00.000Z') },
+      { name: 'Leave Worker', employeeCode: 'EMP-902', idNumber: 'ID-L-1', department: 'hr', joiningDate: new Date('2026-05-01T00:00:00.000Z') },
+      { name: 'Archived Worker', employeeCode: 'EMP-903', idNumber: 'ID-D-1', department: 'hr', joiningDate: new Date('2026-05-01T00:00:00.000Z'), isDeleted: true, deletedAt: new Date() },
+    ])
+
+    await TenantAttendance.insertMany([
+      ...presentEmps.map((e) => ({
+        employeeId: e._id,
+        employeeName: e.name,
+        department: e.department,
+        date: today,
+        status: 'present',
+        checkIn: '09:00',
+      })),
+      // Duplicate legacy ISO record for the first present employee must not double-count
+      {
+        employeeId: presentEmps[0]._id,
+        employeeName: presentEmps[0].name,
+        department: presentEmps[0].department,
+        date: `${today}T00:00:00.000Z`,
+        status: 'present',
+        checkIn: '09:05',
+      },
+      { employeeId: absentEmp._id, employeeName: absentEmp.name, department: 'hr', date: today, status: 'absent' },
+      { employeeId: leaveEmp._id, employeeName: leaveEmp.name, department: 'hr', date: today, status: 'leave' },
+      { employeeId: archivedEmp._id, employeeName: archivedEmp.name, department: 'hr', date: today, status: 'present' },
+    ])
+
+    const res = await request(app)
+      .get('/api/attendance/summary')
+      .query({ date: today })
+      .set('Authorization', `Bearer ${token}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.summary.workingToday).toBe(34)
+    const workingRows = res.body.rows.filter((r) => ['present', 'late', 'wfh'].includes(r.status))
+    expect(workingRows).toHaveLength(34)
+    expect(workingRows[0]).toMatchObject({
+      employeeCode: 'EMP-001',
+      phoneNumber: '+998901110000',
+      status: 'present',
+    })
+    expect(workingRows.some((r) => r.employeeCode === 'EMP-901')).toBe(false)
+    expect(workingRows.some((r) => r.employeeCode === 'EMP-902')).toBe(false)
+    expect(workingRows.some((r) => r.employeeCode === 'EMP-903')).toBe(false)
+  })
 })
