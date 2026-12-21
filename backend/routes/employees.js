@@ -103,16 +103,9 @@ function buildInitialSalaryHistory(payload) {
   return [{ effectiveMonth, salaryAgreed, rebate, updatedAt: new Date() }]
 }
 
-function applySalaryHistoryUpdate(before, payload, rawEffectiveMonth) {
-  const hasSalary = Object.prototype.hasOwnProperty.call(payload, 'salaryAgreed')
-  const hasRebate = Object.prototype.hasOwnProperty.call(payload, 'rebate')
-  if (!hasSalary && !hasRebate) return
-
-  const raw = String(rawEffectiveMonth || '').trim()
-  const effectiveMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : currentMonthKey()
-
-  const existingHistory = Array.isArray(before.salaryHistory)
-    ? before.salaryHistory
+function sortedSalaryHistory(employee) {
+  return Array.isArray(employee?.salaryHistory)
+    ? employee.salaryHistory
         .filter((e) => e && e.effectiveMonth)
         .map((e) => ({
           effectiveMonth: String(e.effectiveMonth).trim(),
@@ -122,21 +115,44 @@ function applySalaryHistoryUpdate(before, payload, rawEffectiveMonth) {
         }))
         .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))
     : []
+}
 
-  const resolveAt = (history, month) => {
-    let matched = null
-    for (const entry of history) {
-      if (entry.effectiveMonth <= month) matched = entry
-    }
-    if (matched) return { salaryAgreed: matched.salaryAgreed ?? null, rebate: matched.rebate ?? null }
-    return { salaryAgreed: before.salaryAgreed ?? null, rebate: before.rebate ?? null }
+/** Salary and rebate in force for a YYYY-MM month; never the latest value for an earlier month. */
+function resolveSalaryAt(employee, monthKey) {
+  const history = sortedSalaryHistory(employee)
+  if (!history.length) {
+    return { salaryAgreed: employee?.salaryAgreed ?? null, rebate: employee?.rebate ?? null }
   }
+  let matched = history[0]
+  for (const entry of history) {
+    if (entry.effectiveMonth <= monthKey) matched = entry
+  }
+  return { salaryAgreed: matched.salaryAgreed ?? null, rebate: matched.rebate ?? null }
+}
 
-  const prevAtMonth = resolveAt(existingHistory, effectiveMonth)
+function sameAmount(a, b) {
+  if (a === null || a === undefined) return b === null || b === undefined
+  if (b === null || b === undefined) return false
+  return Number(a) === Number(b)
+}
+
+function applySalaryHistoryUpdate(before, payload, rawEffectiveMonth) {
+  const hasSalary = Object.prototype.hasOwnProperty.call(payload, 'salaryAgreed')
+  const hasRebate = Object.prototype.hasOwnProperty.call(payload, 'rebate')
+  if (!hasSalary && !hasRebate) return
+
+  const raw = String(rawEffectiveMonth || '').trim()
+  const effectiveMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : currentMonthKey()
+
+  const existingHistory = sortedSalaryHistory(before)
+  const prevAtMonth = resolveSalaryAt(before, effectiveMonth)
   const nextSalary = hasSalary ? (payload.salaryAgreed ?? null) : prevAtMonth.salaryAgreed
   const nextRebate = hasRebate ? (payload.rebate ?? null) : prevAtMonth.rebate
 
-  if (existingHistory.length === 0 && nextSalary === prevAtMonth.salaryAgreed && nextRebate === prevAtMonth.rebate) {
+  // Unchanged for this month (e.g. a phone-only edit): keep history and top-level values as they are.
+  if (sameAmount(nextSalary, prevAtMonth.salaryAgreed) && sameAmount(nextRebate, prevAtMonth.rebate)) {
+    delete payload.salaryAgreed
+    delete payload.rebate
     return
   }
 
@@ -685,6 +701,7 @@ router.post('/', protect, requireHrUnlocked, validateBody(createEmployeeSchema),
         payload.employeeCode = await restoreOrAllocateOnReactivate(TenantEmployee, employee)
       }
 
+      applySalaryHistoryUpdate(employee.toObject(), payload, currentMonthKey())
       Object.keys(payload).forEach((key) => {
         if (payload[key] !== undefined) employee[key] = payload[key]
       })
@@ -1064,7 +1081,7 @@ router.patch(
         : []
 
       if (req.body.collected) {
-        const agreed = Number(employee.rebate)
+        const agreed = Number(resolveSalaryAt(employee, key).rebate)
         const defaultAmount = Number.isFinite(agreed) && agreed > 0 ? agreed : 0
         const amount = req.body.amount === undefined || req.body.amount === null
           ? toMoneyAmount(defaultAmount)

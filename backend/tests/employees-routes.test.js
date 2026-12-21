@@ -472,6 +472,103 @@ describe('HR employees routes', () => {
     ])
   })
 
+  test('Dec then Jan salary updates keep Nov, Dec and Jan independent for several employees', async () => {
+    const hrHead = await createUser({ role: 'department_head', department: 'hr' })
+    const auth = `Bearer ${tokenFor(hrHead)}`
+    const TenantEmployee = await Employee.getTenantModel(TEST_TENANT)
+    const resolveAt = (history, month) => {
+      const sorted = [...history].sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth))
+      let matched = sorted[0]
+      for (const e of sorted) if (e.effectiveMonth <= month) matched = e
+      return { salaryAgreed: matched.salaryAgreed, rebate: matched.rebate }
+    }
+
+    const cases = [
+      { code: 'EMP-401', nov: 5650000, dec: 11200000, jan: 12000000, rebateDec: 5000000 },
+      { code: 'EMP-402', nov: 4472000, dec: 6000000, jan: 6500000, rebateDec: null },
+      { code: 'EMP-403', nov: 3000000, dec: 3500000, jan: 3200000, rebateDec: 1000000 },
+    ]
+
+    for (const c of cases) {
+      const emp = await createEmployee({
+        department: 'hr',
+        employeeCode: c.code,
+        idNumber: `ID-${c.code}`,
+        joiningDate: new Date('2026-10-01T00:00:00.000Z'),
+        salaryAgreed: c.nov,
+        rebate: null,
+        salaryHistory: [{ effectiveMonth: '2026-10', salaryAgreed: c.nov, rebate: null }],
+      })
+      const id = emp._id.toString()
+
+      const dec = await request(app).put(`/api/hr/employees/${id}`).set('Authorization', auth)
+        .send({ salaryAgreed: c.dec, rebate: c.rebateDec, effectiveMonth: '2026-12' })
+      expect(dec.status).toBe(200)
+
+      const jan = await request(app).put(`/api/hr/employees/${id}`).set('Authorization', auth)
+        .send({ salaryAgreed: c.jan, rebate: c.rebateDec, effectiveMonth: '2027-01' })
+      expect(jan.status).toBe(200)
+
+      const saved = await TenantEmployee.findById(id).lean()
+      expect(resolveAt(saved.salaryHistory, '2026-10')).toEqual({ salaryAgreed: c.nov, rebate: null })
+      expect(resolveAt(saved.salaryHistory, '2026-11')).toEqual({ salaryAgreed: c.nov, rebate: null })
+      expect(resolveAt(saved.salaryHistory, '2026-12')).toEqual({ salaryAgreed: c.dec, rebate: c.rebateDec })
+      expect(resolveAt(saved.salaryHistory, '2027-01')).toEqual({ salaryAgreed: c.jan, rebate: c.rebateDec })
+      expect(saved.salaryAgreed).toBe(c.jan)
+
+      // Editing only the phone while viewing November must not add history or change the current salary.
+      const phoneOnly = await request(app).put(`/api/hr/employees/${id}`).set('Authorization', auth)
+        .send({ phoneNumber: '+998901234567', salaryAgreed: c.nov, rebate: null, effectiveMonth: '2026-11' })
+      expect(phoneOnly.status).toBe(200)
+      const afterPhone = await TenantEmployee.findById(id).lean()
+      expect(afterPhone.salaryHistory).toHaveLength(saved.salaryHistory.length)
+      expect(afterPhone.salaryAgreed).toBe(c.jan)
+    }
+
+    // Marking November's rebate collected defaults to November's rebate (none), not December's.
+    const first = await TenantEmployee.findOne({ employeeCode: 'EMP-401' }).lean()
+    const novRebate = await request(app).patch(`/api/hr/employees/${first._id}/rebate-collected`).set('Authorization', auth)
+      .send({ year: 2026, month: 11, collected: true })
+    expect(novRebate.status).toBe(200)
+    const novEntry = novRebate.body.employee.rebateCollections.find((r) => r.month === '2026-11')
+    expect(novEntry.amount).toBe(0)
+
+    const decRebate = await request(app).patch(`/api/hr/employees/${first._id}/rebate-collected`).set('Authorization', auth)
+      .send({ year: 2026, month: 12, collected: true })
+    expect(decRebate.body.employee.rebateCollections.find((r) => r.month === '2026-12').amount).toBe(5000000)
+  })
+
+  test('reactivate-via-create records the new salary in history without rewriting earlier months', async () => {
+    const hrHead = await createUser({ role: 'department_head', department: 'hr' })
+    const auth = `Bearer ${tokenFor(hrHead)}`
+    const TenantEmployee = await Employee.getTenantModel(TEST_TENANT)
+
+    const archived = await createEmployee({
+      department: 'hr',
+      employeeCode: 'EMP-404',
+      idNumber: 'ID-REACT-404',
+      joiningDate: new Date('2026-10-01T00:00:00.000Z'),
+      salaryAgreed: 4000000,
+      salaryHistory: [{ effectiveMonth: '2026-10', salaryAgreed: 4000000, rebate: null }],
+      isDeleted: true,
+      deletedAt: new Date(),
+      status: 'TERMINATED',
+    })
+
+    const res = await request(app).post('/api/hr/employees').set('Authorization', auth)
+      .send({ name: 'Rehired Test Person', idNumber: 'ID-REACT-404', department: 'hr', salaryAgreed: 7000000 })
+    expect(res.status).toBe(200)
+    expect(res.body.reactivated).toBe(true)
+
+    const saved = await TenantEmployee.findById(archived._id).lean()
+    const now = new Date()
+    const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const months = saved.salaryHistory.map((h) => [h.effectiveMonth, h.salaryAgreed])
+    expect(months).toContainEqual(['2026-10', 4000000])
+    expect(months).toContainEqual([thisMonth, 7000000])
+    expect(saved.salaryAgreed).toBe(7000000)
+  })
+
   test('GET /:id/qr re-shows the same badge without invalidating it; revoke clears it', async () => {
     const prevKey = process.env.EMAIL_TOKEN_ENCRYPTION_KEY
     process.env.EMAIL_TOKEN_ENCRYPTION_KEY = 'test-qr-encryption-key'

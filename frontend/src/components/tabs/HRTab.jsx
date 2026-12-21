@@ -18,6 +18,7 @@ import { ErpSubTabButton, ModuleTabColumn } from '../layout/ModuleTabChrome'
 import { isStructuredPayrollEnabled } from '../../config/tenantBranding'
 import EmployeeProfileDrawer from './hr/EmployeeProfileDrawer'
 import AttendanceLogPanel from './hr/AttendanceLogPanel'
+import { resolveSalaryForMonthKey } from './hr/salaryForMonth'
 import HrActivityLogPanel from './hr/HrActivityLogPanel'
 import RemarksPanel from './hr/RemarksPanel'
 import { downloadPayrollPdf } from './hr/payrollPdfExport'
@@ -153,28 +154,6 @@ function displayPhone(emp) {
   const phone = String(emp?.phoneNumber || '').trim()
   if (!phone || looksLikeSameId(phone, emp?.idNumber)) return '—'
   return phone
-}
-
-function resolveSalaryForMonthKey(emp, monthKey) {
-  const history = Array.isArray(emp?.salaryHistory) ? emp.salaryHistory : []
-  if (history.length && monthKey) {
-    let matched = null
-    for (const entry of history) {
-      const m = String(entry?.effectiveMonth || '').trim()
-      if (m && m <= monthKey && (!matched || m >= matched.effectiveMonth)) {
-        matched = {
-          effectiveMonth: m,
-          salaryAgreed: entry.salaryAgreed ?? null,
-          rebate: entry.rebate ?? null,
-        }
-      }
-    }
-    if (matched) return { salaryAgreed: matched.salaryAgreed, rebate: matched.rebate }
-  }
-  return {
-    salaryAgreed: emp?.salaryAgreed ?? null,
-    rebate: emp?.rebate ?? null,
-  }
 }
 
 function employeeToForm(emp, { nextCode = '', effectiveMonth = '' } = {}) {
