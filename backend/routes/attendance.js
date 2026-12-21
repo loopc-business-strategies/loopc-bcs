@@ -145,20 +145,11 @@ router.get('/summary', protect, async (req, res) => {
     const asOfFilter = buildEmployedAsOfFilter(date, { activeOnly: true }) || { isDeleted: { $ne: true } }
     const [employees, records] = await Promise.all([
       Employee.find({ ...employeeFilter, ...asOfFilter })
-        .select('name employeeCode department phoneNumber joiningDate isDeleted deletedAt')
+        .select('name department joiningDate isDeleted deletedAt')
         .lean(),
       AttendanceRecord.find(recordFilter).lean(),
     ])
-    const seenIds = new Set()
-    let scopedEmployees = employees.filter((e) => {
-      if (!isEmployedOnDate(e, date) || e.isDeleted === true) return false
-      const key = e._id ? String(e._id) : null
-      if (key) {
-        if (seenIds.has(key)) return false
-        seenIds.add(key)
-      }
-      return true
-    })
+    let scopedEmployees = employees.filter((e) => isEmployedOnDate(e, date) && e.isDeleted !== true)
     let scopedRecords = records
 
     if (!scopedEmployees.length) {
@@ -170,29 +161,14 @@ router.get('/summary', protect, async (req, res) => {
       scopedRecords = scopedRecords.filter((r) => normalize(r.employeeName) === normalize(req.user.name))
     }
 
-    const recordById = new Map()
-    const recordByName = new Map()
-    for (const r of scopedRecords) {
-      if (r.employeeId) {
-        const idKey = String(r.employeeId)
-        if (!recordById.has(idKey)) recordById.set(idKey, r)
-      } else if (r.employeeName) {
-        const nameKey = normalize(r.employeeName)
-        if (!recordByName.has(nameKey)) recordByName.set(nameKey, r)
-      }
-    }
+    const recordByName = new Map(scopedRecords.map((r) => [normalize(r.employeeName), r]))
 
     const rows = scopedEmployees.map((employee) => {
-      const rec = (employee._id && recordById.get(String(employee._id)))
-        || recordByName.get(normalize(employee.name))
+      const rec = recordByName.get(normalize(employee.name))
       return {
         id: employee._id || employee.name,
-        employeeId: employee._id ? String(employee._id) : null,
-        employeeCode: employee.employeeCode || '',
         name: employee.name,
         department: employee.department || '',
-        phoneNumber: employee.phoneNumber || '',
-        joiningDate: employee.joiningDate || null,
         status: rec?.status || 'absent',
         checkIn: rec?.checkIn || '-',
         shift: rec?.shift || 'Shift 1',
@@ -201,7 +177,6 @@ router.get('/summary', protect, async (req, res) => {
 
     const total = rows.length || 1
     const present = rows.filter((r) => r.status === 'present').length
-    const workingToday = rows.filter((r) => r.employeeId && WORKED_STATUSES.includes(r.status)).length
     const absent = rows.filter((r) => r.status === 'absent').length
     const onLeave = rows.filter((r) => r.status === 'leave').length
     const late = rows.filter((r) => r.status === 'late').length
@@ -212,7 +187,7 @@ router.get('/summary', protect, async (req, res) => {
         acc[key] = { dept: key, present: 0, total: 0 }
       }
       acc[key].total += 1
-      if (WORKED_STATUSES.includes(r.status)) acc[key].present += 1
+      if (['present', 'late', 'wfh'].includes(r.status)) acc[key].present += 1
       return acc
     }, {})).map((d) => ({ ...d, pct: d.total ? Math.round((d.present / d.total) * 100) : 0 }))
 
@@ -222,7 +197,6 @@ router.get('/summary', protect, async (req, res) => {
         date,
         total,
         present,
-        workingToday,
         absent,
         onLeave,
         late,
