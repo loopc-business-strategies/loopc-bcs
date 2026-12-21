@@ -396,6 +396,8 @@ transactionPostingService = createTransactionPostingService({
   ensurePaymentAdvanceConfirmed,
   Ledger,
   ChartOfAccount,
+  ensureAccountByCode,
+  ensureChildAccountByName,
   createLedgerFromTransaction,
   applyVoucherVatImpact,
   applyVoucherInventoryImpact,

@@ -3,6 +3,7 @@ const {
   resolveMetalCodeFromText,
   resolveVoucherMetalCode,
   ensureMetalFixingPlAccount,
+  ensureDiscountPremiumCollectedAccount,
 } = require('../../services/erpAccounting/metalFixingPlAccounts')
 
 describe('metalFixingPlAccounts', () => {
@@ -76,6 +77,32 @@ describe('metalFixingPlAccounts', () => {
     expect(ensureChildAccountByName).toHaveBeenCalledWith(expect.objectContaining({
       accountName: 'Gold Purchase Fixing',
       codePrefix: '92',
+      accountType: 'Income',
+      parentAccount: parent,
+    }))
+  })
+
+  test('ensureDiscountPremiumCollectedAccount creates Discount / Premium Collected under 4000 as Income', async () => {
+    const parent = { _id: 'parent-4000' }
+    const child = { _id: 'discount-premium-collected', accountCode: '930001' }
+    const ensureAccountByCode = jest.fn(async () => parent)
+    const ensureChildAccountByName = jest.fn(async () => child)
+
+    const result = await ensureDiscountPremiumCollectedAccount({
+      user: { _id: 'u1' },
+      currency: 'USD',
+      ensureAccountByCode,
+      ensureChildAccountByName,
+    })
+
+    expect(result).toBe(child)
+    expect(ensureAccountByCode).toHaveBeenCalledWith(expect.objectContaining({
+      code: '4000',
+      accountType: 'Income',
+    }))
+    expect(ensureChildAccountByName).toHaveBeenCalledWith(expect.objectContaining({
+      accountName: 'Discount / Premium Collected',
+      codePrefix: '93',
       accountType: 'Income',
       parentAccount: parent,
     }))

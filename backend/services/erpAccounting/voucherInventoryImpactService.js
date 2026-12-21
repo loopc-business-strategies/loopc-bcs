@@ -18,7 +18,6 @@ const {
 } = require('../../utils/voucherInventoryLookup')
 const { withSession, writeOpts } = require('../../utils/mongoTransaction')
 const { isUnfixedFixingType } = require('./metalPositionPolicy')
-const { calculateUnfixedPremiumAmount } = require('./voucherFixingService')
 const {
   createLotsFromPurchasePlans,
   assertAndConsumeVaultLotsForStockOut,
@@ -183,8 +182,6 @@ function createVoucherInventoryImpactService({
     // Unfixed purchases only book their premium to inventory; the metal value arrives with each fixing.
     const isUnfixedPurchase = transactionType === 'purchase'
       && isUnfixedFixingType(tx?.voucherMeta?.fixingType || tx?.metalFixStatus)
-    const exchangeRate = Number(tx?.exchangeRate || 1) > 0 ? Number(tx.exchangeRate) : 1
-
     const inventoryPlans = resolvedLines.map(({ line, item, quantity, lineAmount }) => {
       const inventoryAccountId = item.ledgerAccountId || defaultInventoryAccount._id
       const transferSide = String(line?.transferSide || '').toLowerCase()
@@ -201,7 +198,7 @@ function createVoucherInventoryImpactService({
         inventoryAccountId,
         transferSide: transferSide || null,
         costAmount: isOutPlan ? toMoney(quantity * Number(item.unitCost || 0)) : 0,
-        incomingValue: isUnfixedPurchase ? toMoney(calculateUnfixedPremiumAmount([line]) * exchangeRate) : 0,
+        incomingValue: 0,
         unfixedPurchase: isUnfixedPurchase,
       }
     })

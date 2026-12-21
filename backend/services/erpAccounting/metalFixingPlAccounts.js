@@ -74,9 +74,36 @@ async function ensureMetalFixingPlAccount({
   })
 }
 
+async function ensureDiscountPremiumCollectedAccount({
+  user,
+  currency,
+  ensureAccountByCode,
+  ensureChildAccountByName,
+  session = null,
+}) {
+  if (!ensureAccountByCode || !ensureChildAccountByName) return null
+  const parent = await ensureAccountByCode({
+    user,
+    code: '4000',
+    name: 'Sales Revenue',
+    accountType: 'Income',
+    currency,
+    session,
+  })
+  return ensureChildAccountByName({
+    user,
+    parentAccount: parent,
+    accountType: 'Income',
+    accountName: 'Discount / Premium Collected',
+    codePrefix: '93',
+    currency,
+  })
+}
+
 module.exports = {
   metalDisplayName,
   resolveMetalCodeFromText,
   resolveVoucherMetalCode,
   ensureMetalFixingPlAccount,
+  ensureDiscountPremiumCollectedAccount,
 }

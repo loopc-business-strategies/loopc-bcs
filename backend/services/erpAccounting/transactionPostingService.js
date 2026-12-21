@@ -12,6 +12,8 @@ function createTransactionPostingService(deps) {
     ensurePaymentAdvanceConfirmed,
     Ledger,
     ChartOfAccount,
+    ensureAccountByCode,
+    ensureChildAccountByName,
     createLedgerFromTransaction,
     applyVoucherVatImpact,
     applyVoucherInventoryImpact,
@@ -26,6 +28,7 @@ function createTransactionPostingService(deps) {
   const { withSession, writeOpts } = require('../../utils/mongoTransaction')
   const { roundMoney } = require('../../shared/money')
   const { applyVoucherLedgerSplit } = require('./voucherLedgerSplit')
+  const { ensureDiscountPremiumCollectedAccount } = require('./metalFixingPlAccounts')
 
   const noopAssert = async () => {}
   const assertPeriod = typeof assertAccountingPeriodOpen === 'function' ? assertAccountingPeriodOpen : noopAssert
@@ -251,8 +254,25 @@ function createTransactionPostingService(deps) {
           const roundedPremiumImpact = roundMoney(unfixedPremiumAmount, premiumCurrency)
           const isDiscountImpact = roundedPremiumImpact < 0
           const postingAmount = Math.abs(roundedPremiumImpact)
-          const debitAccountId = isDiscountImpact ? resolved.creditAccountId : resolved.debitAccountId
-          const creditAccountId = isDiscountImpact ? resolved.debitAccountId : resolved.creditAccountId
+          const discountPremiumAccount = await ensureDiscountPremiumCollectedAccount({
+            user,
+            currency: premiumCurrency,
+            ensureAccountByCode,
+            ensureChildAccountByName,
+            session,
+          })
+          let debitAccountId
+          let creditAccountId
+          if (discountPremiumAccount?._id) {
+            const isPurchaseTx = transactionType === 'purchase'
+            const partyAccountId = isPurchaseTx ? resolved.creditAccountId : resolved.debitAccountId
+            const isIncomeGain = isPurchaseTx ? isDiscountImpact : !isDiscountImpact
+            debitAccountId = isIncomeGain ? partyAccountId : discountPremiumAccount._id
+            creditAccountId = isIncomeGain ? discountPremiumAccount._id : partyAccountId
+          } else {
+            debitAccountId = isDiscountImpact ? resolved.creditAccountId : resolved.debitAccountId
+            creditAccountId = isDiscountImpact ? resolved.debitAccountId : resolved.creditAccountId
+          }
 
           ledgerEntry = await Ledger.create([{
             date: tx.voucherMeta?.valueDate || tx.date || new Date(),
@@ -267,8 +287,8 @@ function createTransactionPostingService(deps) {
             currency: premiumCurrency,
             exchangeRate: tx.exchangeRate || 1,
             notes: isDiscountImpact
-              ? 'Unfixed voucher - discount-only ledger entry (customer credit impact).'
-              : 'Unfixed voucher - premium-only ledger entry (customer debit impact).',
+              ? 'Unfixed voucher - discount-only ledger entry (Discount / Premium Collected P&L).'
+              : 'Unfixed voucher - premium-only ledger entry (Discount / Premium Collected P&L).',
           }], writeOpts(session)).then((rows) => rows[0])
         }
       }
