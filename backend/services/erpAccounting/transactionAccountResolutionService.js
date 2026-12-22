@@ -424,11 +424,19 @@ function createTransactionAccountResolutionService({
       && Number.isFinite(exchangeRate)
       && exchangeRate > 0
 
+    // USD metal purchase/sale: keep full precision (6dp) instead of 2dp cents.
+    const isUsdMetalPreciseLedger = ['sale', 'purchase'].includes(txType)
+      && isMetalStockType(txType)
+      && currencyCode === baseCurrencyCode
+      && baseCurrencyCode === 'USD'
+
     const entry = await Ledger.create([{
       date: ledgerDate,
       debitAccountId: transaction.debitAccountId,
       creditAccountId: transaction.creditAccountId,
-      amount: preserveNativeCurrency ? transactionAmount : toMoney(amountInBase),
+      amount: preserveNativeCurrency
+        ? transactionAmount
+        : (isUsdMetalPreciseLedger ? Number(Number(amountInBase).toFixed(6)) : toMoney(amountInBase)),
       description: transaction.description || `${transaction.type} transaction`,
       referenceType,
       referenceId: transaction._id,

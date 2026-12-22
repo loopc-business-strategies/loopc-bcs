@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { parseAmount, roundMoney } from '../../../utils/money'
+
+// USD metal lines keep full precision (6dp) so amounts match the exact oz × price math.
+// Display still shows 2dp via formatters; only stored line values keep the extra digits.
+const metalMoney = (value, cur) => {
+  if (String(cur || '').trim().toUpperCase() === 'USD') {
+    const n = Number(value)
+    return Number.isFinite(n) ? Number(n.toFixed(6)) : 0
+  }
+  return roundMoney(value, cur)
+}
 import { resolveProductLineVatFields } from './resolveProductLineVat'
 import { resolveProductTypeGrossWeight } from './resolveProductTypeGrossWeight'
 import {
@@ -77,7 +87,7 @@ export function useVoucherLineAutoCalc({
         : weightInOz
 
     const computedMetalAmount = rateQty > 0 && metalRate > 0
-      ? roundMoney(rateQty * metalRate, moneyCur)
+      ? metalMoney(rateQty * metalRate, moneyCur)
       : 0
     const existingMetalAmount = parseAmount(next.metalAmount) || 0
     const effectiveMetalAmount = computedMetalAmount > 0 ? computedMetalAmount : existingMetalAmount
@@ -86,20 +96,20 @@ export function useVoucherLineAutoCalc({
     const premiumPerOz = hasPremiumRate ? (parseAmount(next.premiumValue) || 0) : 0
     // Allow negative premium (discount per oz); zero rate clears computed amount.
     const premiumAmount = hasPremiumRate
-      ? (weightInOz > 0 && premiumPerOz !== 0 ? roundMoney(weightInOz * premiumPerOz, moneyCur) : 0)
+      ? (weightInOz > 0 && premiumPerOz !== 0 ? metalMoney(weightInOz * premiumPerOz, moneyCur) : 0)
       : (parseAmount(next.premiumAmount) || 0)
     const makingChargesAmt = parseAmount(next.makingCharges) || 0
 
-    const baseTotal = roundMoney(effectiveMetalAmount + premiumAmount + makingChargesAmt, moneyCur)
+    const baseTotal = metalMoney(effectiveMetalAmount + premiumAmount + makingChargesAmt, moneyCur)
     const vatAmount = parseAmount(next.vatAmountLC) || 0
-    const amountWithVAT = roundMoney(baseTotal + vatAmount, moneyCur)
+    const amountWithVAT = metalMoney(baseTotal + vatAmount, moneyCur)
     const headerCode = String(headerCurrCode || '').trim().toUpperCase()
     const baseCode = String(baseCurrencyCode || 'USD').trim().toUpperCase() || 'USD'
     const fxRate = parseAmount(headerCurrRate) || 0
     const useHeaderFx = Boolean(headerCode) && headerCode !== baseCode && fxRate > 0
     const foreignAmount = useHeaderFx ? roundMoney(amountWithVAT * fxRate, headerCode) : 0
     const derivedMetalRate = rateQty > 0 && effectiveMetalAmount > 0
-      ? roundMoney(effectiveMetalAmount / rateQty, moneyCur)
+      ? metalMoney(effectiveMetalAmount / rateQty, moneyCur)
       : 0
     const effectiveMetalRate = metalRate > 0 ? metalRate : derivedMetalRate
 
@@ -107,18 +117,18 @@ export function useVoucherLineAutoCalc({
       ...next,
       pureWeight: pureWeight > 0 ? pureWeight.toFixed(3) : '',
       weightInOz: weightInOz > 0 ? weightInOz.toFixed(3) : '',
-      metalRate: effectiveMetalRate > 0 ? String(roundMoney(effectiveMetalRate, moneyCur)) : (next.metalRate || ''),
-      metalAmount: effectiveMetalAmount > 0 ? String(roundMoney(effectiveMetalAmount, moneyCur)) : '',
+      metalRate: effectiveMetalRate > 0 ? String(metalMoney(effectiveMetalRate, moneyCur)) : (next.metalRate || ''),
+      metalAmount: effectiveMetalAmount > 0 ? String(metalMoney(effectiveMetalAmount, moneyCur)) : '',
       premiumAmount: premiumAmount !== 0
-        ? String(roundMoney(premiumAmount, moneyCur))
+        ? String(metalMoney(premiumAmount, moneyCur))
         : (hasPremiumRate ? '' : (next.premiumAmount || '')),
-      totalAmount: baseTotal !== 0 ? String(roundMoney(baseTotal, moneyCur)) : '',
-      amountLC: baseTotal !== 0 ? String(roundMoney(baseTotal, moneyCur)) : '',
+      totalAmount: baseTotal !== 0 ? String(metalMoney(baseTotal, moneyCur)) : '',
+      amountLC: baseTotal !== 0 ? String(metalMoney(baseTotal, moneyCur)) : '',
       amountFC: useHeaderFx && amountWithVAT !== 0 ? String(foreignAmount) : (next.amountFC || ''),
       currRate: useHeaderFx ? String(fxRate) : (next.currRate || ''),
       vatAmountLC: next.vatAmountLC || '',
       vatAmountFC: next.vatAmountLC || '',
-      amountWithVAT: (baseTotal !== 0 || vatAmount !== 0) ? String(roundMoney(amountWithVAT, moneyCur)) : '',
+      amountWithVAT: (baseTotal !== 0 || vatAmount !== 0) ? String(metalMoney(amountWithVAT, moneyCur)) : '',
     }
 
     // Keep the field the user is actively editing as raw typed text (no toFixed rewrite).

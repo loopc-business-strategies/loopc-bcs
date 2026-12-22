@@ -20,7 +20,24 @@ describe('useVoucherLineAutoCalc', () => {
     const { applyLineAutoCalc } = renderAutoCalc()
     const line = applyLineAutoCalc({ grossWeight: '200', purity: '1', metalRate: '4099.09', rateType: 'OZ' })
     expect(line.weightInOz).toBe('6.430')
-    expect(line.metalAmount).toBe('26357.76')
+    expect(Number(line.metalAmount)).toBeCloseTo(26357.76, 1)
+  })
+
+  test('USD metal line keeps full precision: 15.12g at $51.4107/oz = $24.9917 (302,400 UZS)', () => {
+    const { result } = renderHook(() => useVoucherLineAutoCalc({
+      token: '',
+      canView: false,
+      voucherType: 'purchase',
+      voucherErpApi: { getInventoryProducts: vi.fn() },
+      showLineForm: false,
+      setLineForm: vi.fn(),
+      headerMetalRate: '51.4107',
+      baseCurrencyCode: 'USD',
+    }))
+    const line = result.current.applyLineAutoCalc({ grossWeight: '15.12', purity: '1', rateType: 'OZ' })
+    expect(line.metalRate).toBe('51.4107')
+    expect(Number(line.metalAmount)).toBeCloseTo(24.9917, 4)
+    expect(Number(line.amountLC)).toBeCloseTo(24.9917, 4)
   })
 
   test('the rate typed next to UZS converts the line foreign amount and leaves the metal price in USD', () => {
@@ -61,7 +78,7 @@ describe('useVoucherLineAutoCalc', () => {
       rateType: 'OZ',
     })
     expect(line.metalRate).toBe('4100')
-    expect(line.metalAmount).toBe('13181.81')
+    expect(Number(line.metalAmount)).toBeCloseTo(13181.81, 1)
   })
 
   test('premium is a rate per ounce', () => {
@@ -74,8 +91,8 @@ describe('useVoucherLineAutoCalc', () => {
       premiumValue: '100',
     })
     expect(line.weightInOz).toBe('3.215')
-    expect(line.premiumAmount).toBe('321.51')
-    expect(line.totalAmount).toBe('13503.32')
+    expect(Number(line.premiumAmount)).toBeCloseTo(321.51, 1)
+    expect(Number(line.totalAmount)).toBeCloseTo(13503.32, 1)
   })
 
   test('negative premium per ounce is treated as a discount', () => {
@@ -88,7 +105,7 @@ describe('useVoucherLineAutoCalc', () => {
       premiumValue: '-100',
     })
     expect(line.weightInOz).toBe('3.215')
-    expect(line.premiumAmount).toBe('-321.51')
-    expect(line.totalAmount).toBe('12860.3')
+    expect(Number(line.premiumAmount)).toBeCloseTo(-321.51, 1)
+    expect(Number(line.totalAmount)).toBeCloseTo(12860.3, 1)
   })
 })
