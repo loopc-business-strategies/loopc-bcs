@@ -40,7 +40,7 @@ export default function MyWorkPanel({
             </FilterChip>
           ))}
           {canCreateTasks ? (
-            <button type="button" onClick={onCreate} className="btn btn-primary btn-sm">
+            <button type="button" onClick={onCreate} className="btn btn-primary btn-sm shrink-0 whitespace-nowrap !w-auto">
               Add Task
             </button>
           ) : null}

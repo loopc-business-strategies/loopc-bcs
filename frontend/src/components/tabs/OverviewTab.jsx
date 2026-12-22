@@ -13,8 +13,8 @@ import { subscribeRealtimeEvents } from '../../utils/realtimeEventsBus'
 import OverviewHeader from './overview/OverviewHeader'
 import OverviewKpis from './overview/OverviewKpis'
 import MyWorkPanel from './overview/MyWorkPanel'
-import NotificationsPanel from './overview/NotificationsPanel'
 import QuickActions from './overview/QuickActions'
+import OverviewCommandBar, { DAILY_SHORTCUTS } from './overview/OverviewCommandBar'
 import FavoritesQuickAccess from './overview/FavoritesQuickAccess'
 import RecentActivity from './overview/RecentActivity'
 import AttentionRequired from './overview/AttentionRequired'
@@ -373,7 +373,6 @@ function OverviewTab({
       { id: 'my', title: 'My Tasks', value: String(taskStats.mine), hint: 'Assigned to me', onClick: () => setTaskFilter('my') },
       { id: 'overdue', title: 'Overdue', value: String(taskStats.overdue), hint: 'Need action', onClick: () => setTaskFilter('overdue') },
       { id: 'due', title: 'Due Today', value: String(taskStats.dueToday), hint: 'Act now', onClick: () => setTaskFilter('due-today') },
-      { id: 'messages', title: 'Messages', value: String(latestMessages.length), hint: 'Recent', tab: 'chat' },
     ]
     if (liveAlerts.length) {
       cards.push({ id: 'exceptions', title: 'Open Exceptions', value: String(liveAlerts.length), hint: 'Owner center', onClick: () => setExceptionsOpen(true) })
@@ -388,7 +387,7 @@ function OverviewTab({
       })
     }
     return cards.slice(0, 6)
-  }, [taskStats, latestMessages.length, liveAlerts.length, attendanceSummaryApi])
+  }, [taskStats, liveAlerts.length, attendanceSummaryApi])
 
   const notificationRows = useMemo(() => {
     const taskNotifications = scopedTasks
@@ -514,11 +513,16 @@ function OverviewTab({
     }
   }
 
-  const onQuickAction = (name) => {
-    const lower = name.toLowerCase()
+  const onQuickAction = useCallback((name) => {
+    const lower = String(name || '').toLowerCase()
     if (lower.includes('task')) { openTaskComposer(); return }
     if (lower.includes('employee')) { onNavigate?.('hr'); return }
     if (lower.includes('invoice') || lower.includes('expense')) { onNavigate?.('finance'); return }
+    if (lower.includes('new jv') || lower === 'jv') { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
+    if (lower.includes('payment')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
+    if (lower.includes('receipt')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
+    if (lower.includes('metal sale')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
+    if (lower.includes('bank')) { onNavigate?.('erp', { erpSub: 'accounts' }); return }
     if (lower.includes('voucher')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
     if (lower.includes('supplier')) { onNavigate?.('erp', { erpSub: 'vendors' }); return }
     if (lower.includes('customer')) { onNavigate?.('erp', { erpSub: 'customers' }); return }
@@ -529,11 +533,38 @@ function OverviewTab({
       return
     }
     if (lower.includes('report')) { onNavigate?.('erp', { erpSub: 'reports' }); return }
-    if (lower.includes('message')) { onNavigate?.('chat'); return }
     if (lower.includes('search')) { setSearchOpen(true); return }
     if (lower.includes('exception')) { setExceptionsOpen(true); return }
     showToast(`${name} — use navigation if this action is unavailable`)
-  }
+  }, [onNavigate])
+
+  useEffect(() => {
+    if (!isActive) return undefined
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((prev) => !prev)
+        return
+      }
+      if (searchOpen || showTaskCreate || leaveModalOpen || exceptionsOpen) return
+      const tag = (e.target?.tagName || '').toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === '?') {
+        e.preventDefault()
+        setSearchOpen(true)
+        return
+      }
+      const key = e.key.toUpperCase()
+      const match = DAILY_SHORTCUTS.find((s) => s.key === key)
+      if (!match) return
+      if (isReadOnlyExec && match.id !== 'bank') return
+      e.preventDefault()
+      onQuickAction(match.action)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isActive, searchOpen, showTaskCreate, leaveModalOpen, exceptionsOpen, isReadOnlyExec, onQuickAction])
 
   const submitLeaveRequest = async () => {
     if (!leaveForm.startDate || !leaveForm.endDate) {
@@ -585,50 +616,24 @@ function OverviewTab({
         </div>
       ) : null}
 
-      {searchOpen ? (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center p-4 pt-20" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">Global Search</h3>
-              <button type="button" className="text-sm text-gray-500" onClick={() => setSearchOpen(false)}>Close</button>
-            </div>
-            <form onSubmit={runGlobalSearch} className="flex gap-2">
-              <input
-                className="input-field flex-1"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Customer, batch, voucher, employee…"
-                autoFocus
-              />
-              <button type="submit" className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-sm">{searchLoading ? '…' : 'Search'}</button>
-            </form>
-            <ul className="max-h-80 overflow-auto divide-y divide-gray-100">
-              {searchResults.map((r) => (
-                <li key={`${r.type}-${r.id}`}>
-                  <button
-                    type="button"
-                    className="w-full text-left py-2 px-1 hover:bg-gray-50"
-                    onClick={() => {
-                      setSearchOpen(false)
-                      if (r.href?.startsWith('/production')) window.location.assign(r.href)
-                      else if (r.href?.includes('tab=')) {
-                        const tab = new URL(r.href, window.location.origin).searchParams.get('tab')
-                        if (tab) onNavigate?.(tab)
-                      }
-                    }}
-                  >
-                    <div className="text-sm font-medium text-gray-900">{r.label} <span className="text-xs text-gray-400">{r.type}</span></div>
-                    <div className="text-xs text-gray-500">{r.subtitle}</div>
-                  </button>
-                </li>
-              ))}
-              {!searchLoading && searchQuery && searchResults.length === 0 ? (
-                <li className="py-3 text-sm text-gray-500">No results</li>
-              ) : null}
-            </ul>
-          </div>
-        </div>
-      ) : null}
+      <OverviewCommandBar
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onAction={onQuickAction}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        searchResults={searchResults}
+        searchLoading={searchLoading}
+        onRunSearch={runGlobalSearch}
+        isReadOnly={isReadOnlyExec}
+        onNavigateResult={(r) => {
+          if (r.href?.startsWith('/production')) window.location.assign(r.href)
+          else if (r.href?.includes('tab=')) {
+            const tab = new URL(r.href, window.location.origin).searchParams.get('tab')
+            if (tab) onNavigate?.(tab)
+          }
+        }}
+      />
 
       {exceptionsOpen ? (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center p-4 pt-16" role="dialog" aria-modal="true">
@@ -675,6 +680,12 @@ function OverviewTab({
         onNavigate={onNavigate}
       />
 
+      <QuickActions
+        onAction={onQuickAction}
+        onOpenCommandBar={() => setSearchOpen(true)}
+        isReadOnly={isReadOnlyExec}
+      />
+
       <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_0.9fr] gap-4">
         <MyWorkPanel
           loading={loadingTasks && tasks.length === 0}
@@ -696,7 +707,12 @@ function OverviewTab({
             navItems={navItems}
             onNavigateToTab={onNavigate}
           />
-          <QuickActions role={role} onAction={onQuickAction} isReadOnly={isReadOnlyExec} />
+          <RecentActivity
+            items={latestFeed}
+            loading={loadingTasks && tasks.length === 0}
+            error={tasksError && latestFeed.length === 0}
+            onRetry={loadTasks}
+          />
         </div>
       </div>
 
@@ -768,28 +784,6 @@ function OverviewTab({
           </div>
         </Modal>
       ) : null}
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <NotificationsPanel
-          loading={loadingMessages && latestMessages.length === 0 && loadingTasks && tasks.length === 0}
-          error={messagesError && notificationFilter === 'message'}
-          onRetry={loadMessages}
-          filter={notificationFilter}
-          setFilter={setNotificationFilter}
-          rows={notificationRows}
-          onViewAll={() => onNavigate?.('chat')}
-          onOpenItem={(item) => {
-            if (item.type === 'message') onNavigate?.('chat')
-            else if (item.task) openTaskComposer(item.task)
-          }}
-        />
-        <RecentActivity
-          items={latestFeed}
-          loading={loadingTasks && tasks.length === 0}
-          error={tasksError && latestFeed.length === 0}
-          onRetry={loadTasks}
-        />
-      </div>
 
       <AttentionRequired
         loading={loadingAlerts && liveAlerts.length === 0 && loadingTasks && tasks.length === 0}
