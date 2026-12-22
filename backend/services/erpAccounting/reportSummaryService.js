@@ -135,6 +135,9 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
   const equity = []
   let incomeSignedTotal = 0
   let expenseSignedTotal = 0
+  // Totals sum unrounded balances; per-row 2dp rounding would drift totals on 6dp ledgers.
+  const rawBalanceByRow = new WeakMap()
+  const rawRowBalance = (row) => (rawBalanceByRow.has(row) ? rawBalanceByRow.get(row) : Number(row?.balance || 0))
 
   const keepRow = (balance) => includeZero || Math.abs(Number(balance || 0)) > BALANCE_SHEET_ZERO_EPS
 
@@ -157,7 +160,7 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
         : account.accountType === 'Equity'
           ? 'Equity'
           : account.accountType
-    return {
+    const row = {
       accountId: account._id,
       accountCode: account.accountCode,
       accountName: account.accountName,
@@ -170,10 +173,12 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
       isReclassified: classification !== normalSection,
       isCurrent: isCurrentBalanceSheetAccount(account),
     }
+    rawBalanceByRow.set(row, Number(balance) || 0)
+    return row
   }
 
   const sheetRowSignedAmount = (row) => {
-    const amount = Math.abs(Number(row?.balance || 0))
+    const amount = Math.abs(rawRowBalance(row))
     return String(row?.direction || '').toLowerCase().startsWith('c') ? -amount : amount
   }
 
@@ -207,9 +212,10 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
     if (account.accountType === 'Expense') expenseSignedTotal += bal
   })
 
-  const retainedEarnings = toMoney(-(Number(incomeSignedTotal) + Number(expenseSignedTotal)))
+  const rawRetainedEarnings = -(Number(incomeSignedTotal) + Number(expenseSignedTotal))
+  const retainedEarnings = toMoney(rawRetainedEarnings)
   if (Math.abs(retainedEarnings) >= 0.01) {
-    equity.push({
+    const retainedRow = {
       accountId: null,
       accountCode: 'RETAINED',
       accountName: 'Current Period Earnings',
@@ -220,15 +226,20 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
       normalSection: 'Equity',
       isReclassified: false,
       isCurrent: false,
-    })
+    }
+    rawBalanceByRow.set(retainedRow, rawRetainedEarnings)
+    equity.push(retainedRow)
   }
 
-  const totalAssets = toMoney(assets.reduce((s, x) => s + sheetRowSignedAmount(x), 0))
-  const totalLiabilities = toMoney(liabilities.reduce((s, x) => s + Number(x.balance || 0), 0))
-  const totalEquity = toMoney(equity.reduce((s, x) => s + Number(x.balance || 0), 0))
-  const liabilitiesPlusEquity = toMoney(Number(totalLiabilities) + Number(totalEquity))
+  const rawTotalAssets = assets.reduce((s, x) => s + sheetRowSignedAmount(x), 0)
+  const rawTotalLiabilities = liabilities.reduce((s, x) => s + rawRowBalance(x), 0)
+  const rawTotalEquity = equity.reduce((s, x) => s + rawRowBalance(x), 0)
+  const totalAssets = toMoney(rawTotalAssets)
+  const totalLiabilities = toMoney(rawTotalLiabilities)
+  const totalEquity = toMoney(rawTotalEquity)
+  const liabilitiesPlusEquity = toMoney(rawTotalLiabilities + rawTotalEquity)
   const currentAssets = toMoney(assets.filter((x) => x.isCurrent).reduce((s, x) => s + sheetRowSignedAmount(x), 0))
-  const currentLiabilities = toMoney(liabilities.filter((x) => x.isCurrent).reduce((s, x) => s + Number(x.balance || 0), 0))
+  const currentLiabilities = toMoney(liabilities.filter((x) => x.isCurrent).reduce((s, x) => s + rawRowBalance(x), 0))
   const workingCapital = toMoney(Number(currentAssets) - Number(currentLiabilities))
   const currentRatio = Number(currentLiabilities) > 0 ? roundRatio(Number(currentAssets) / Number(currentLiabilities)) : null
 
@@ -240,12 +251,12 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
     totalLiabilities,
     totalEquity,
     liabilitiesPlusEquity,
-    difference: toMoney(Number(totalAssets) - Number(liabilitiesPlusEquity)),
+    difference: toMoney(rawTotalAssets - (rawTotalLiabilities + rawTotalEquity)),
     currentAssets,
     currentLiabilities,
     workingCapital,
     currentRatio,
-    balanced: Math.abs(Number(totalAssets) - Number(liabilitiesPlusEquity)) < 0.01,
+    balanced: Math.abs(rawTotalAssets - (rawTotalLiabilities + rawTotalEquity)) < 0.01,
   }
 }
 
