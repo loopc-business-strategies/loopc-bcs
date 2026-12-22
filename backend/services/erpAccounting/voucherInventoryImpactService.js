@@ -17,6 +17,7 @@ const {
   scoreInventoryLineMatch,
 } = require('../../utils/voucherInventoryLookup')
 const { withSession, writeOpts } = require('../../utils/mongoTransaction')
+const { postingMoney } = require('../../shared/money')
 const { isUnfixedFixingType } = require('./metalPositionPolicy')
 const {
   createLotsFromPurchasePlans,
@@ -58,7 +59,7 @@ function createVoucherInventoryImpactService({
     const candidates = [line.amountLC, line.totalAmount, line.metalAmount, line.amountFC, line.amountWithVAT]
     for (const candidate of candidates) {
       const amount = Number(candidate || 0)
-      if (Number.isFinite(amount) && amount > 0) return toMoney(amount)
+      if (Number.isFinite(amount) && amount > 0) return postingMoney(amount)
     }
     return 0
   }
@@ -68,10 +69,10 @@ function createVoucherInventoryImpactService({
     if (!plans.length || !(isMetalTransferType(transactionType) || isMetalProductTransferType(transactionType))) return 0
 
     if (isMetalProductTransferType(transactionType) || isMetalStockOutType(transactionType)) {
-      return toMoney(plans.reduce((sum, plan) => sum + Number(plan.costAmount || 0), 0))
+      return postingMoney(plans.reduce((sum, plan) => sum + Number(plan.costAmount || 0), 0))
     }
 
-    return toMoney(plans.reduce((sum, plan) => {
+    return postingMoney(plans.reduce((sum, plan) => {
       const lineAmount = Number(plan.lineAmount || 0)
       if (lineAmount > 0) return sum + lineAmount
       const qty = Number(plan.quantity || 0)
@@ -197,7 +198,7 @@ function createVoucherInventoryImpactService({
         lineAmount,
         inventoryAccountId,
         transferSide: transferSide || null,
-        costAmount: isOutPlan ? toMoney(quantity * Number(item.unitCost || 0)) : 0,
+        costAmount: isOutPlan ? postingMoney(quantity * Number(item.unitCost || 0)) : 0,
         incomingValue: 0,
         unfixedPurchase: isUnfixedPurchase,
       }
@@ -245,21 +246,21 @@ function createVoucherInventoryImpactService({
     const incomingValue = isPartyTransfer
       ? 0
       : isProductTransfer || isUnfixedPurchase
-        ? toMoney(Number(plan.incomingValue || 0))
+        ? postingMoney(Number(plan.incomingValue || 0))
         : Number(plan.lineAmount || 0)
     item.quantity = nextQty
     item.pcs = nextPcs
     item.lastRestockedAt = tx.date || new Date()
     item.updatedBy = user._id
     if (isPartyTransfer) {
-      item.unitCost = nextQty > 0 ? toMoney(currentValue / nextQty) : 0
+      item.unitCost = nextQty > 0 ? postingMoney(currentValue / nextQty) : 0
     } else if (isUnfixedPurchase) {
-      item.unitCost = nextQty > 0 ? toMoney(Math.max(currentValue + incomingValue, 0) / nextQty) : 0
+      item.unitCost = nextQty > 0 ? postingMoney(Math.max(currentValue + incomingValue, 0) / nextQty) : 0
     } else if (incomingValue > 0 && nextQty > 0) {
-      item.unitCost = toMoney((currentValue + incomingValue) / nextQty)
+      item.unitCost = postingMoney((currentValue + incomingValue) / nextQty)
     } else if (isProductTransfer && nextQty > 0) {
       // Zero-cost transfer still dilutes average cost
-      item.unitCost = toMoney(currentValue / nextQty)
+      item.unitCost = postingMoney(currentValue / nextQty)
     }
     await item.save(writeOpts(session))
 
@@ -459,7 +460,7 @@ function createVoucherInventoryImpactService({
     for (const { item, share } of byItem.values()) {
       const qty = Number(item.quantity || 0)
       if (!(qty > 0)) continue
-      item.unitCost = toMoney(Math.max(qty * Number(item.unitCost || 0) + share, 0) / qty)
+      item.unitCost = postingMoney(Math.max(qty * Number(item.unitCost || 0) + share, 0) / qty)
       await item.save(writeOpts(session))
     }
   }
