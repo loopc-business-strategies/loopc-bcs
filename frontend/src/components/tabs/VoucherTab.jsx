@@ -690,6 +690,24 @@ export default function VoucherTab({
 
   openVoucherRef.current = openVoucher
 
+  useEffect(() => {
+    let pending = ''
+    try { pending = sessionStorage.getItem('erp_quick_voucher_open') || '' } catch {}
+    if (!pending) return
+    if (!enabledVoucherTypes.includes(pending)) {
+      try { sessionStorage.removeItem('erp_quick_voucher_open') } catch {}
+      return
+    }
+    if (voucherType !== pending) {
+      setVoucherType(pending)
+      return
+    }
+    try { sessionStorage.removeItem('erp_quick_voucher_open') } catch {}
+    if (!mutateReadOnly) {
+      openCreate()
+    }
+  }, [enabledVoucherTypes, voucherType, mutateReadOnly, openCreate])
+
   const {
     navFirst,
     navPrev,

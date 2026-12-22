@@ -181,6 +181,17 @@ export default function ERPLedgerTab({
     }
   }
 
+  useEffect(() => {
+    if (activeTab !== 'ledger' || showLedgerForm) return
+    let pending = ''
+    try { pending = sessionStorage.getItem('erp_quick_jv_open') || '' } catch {}
+    if (!pending) return
+    try { sessionStorage.removeItem('erp_quick_jv_open') } catch {}
+    if (typeof openJvModal === 'function') {
+      void openJvModal('journal')
+    }
+  }, [activeTab, showLedgerForm, openJvModal])
+
   const ledgerColCount = 8
   const {
     scrollRef: ledgerScrollRef,

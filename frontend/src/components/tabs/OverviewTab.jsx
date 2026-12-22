@@ -518,10 +518,26 @@ function OverviewTab({
     if (lower.includes('task')) { openTaskComposer(); return }
     if (lower.includes('employee')) { onNavigate?.('hr'); return }
     if (lower.includes('invoice') || lower.includes('expense')) { onNavigate?.('finance'); return }
-    if (lower.includes('new jv') || lower === 'jv') { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
-    if (lower.includes('payment')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
-    if (lower.includes('receipt')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
-    if (lower.includes('metal sale')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
+    if (lower.includes('new jv') || lower === 'jv') {
+      try { sessionStorage.setItem('erp_quick_jv_open', '1') } catch {}
+      onNavigate?.('erp', { erpSub: 'ledger' })
+      return
+    }
+    if (lower.includes('payment')) {
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'payment') } catch {}
+      onNavigate?.('erp', { erpSub: 'vouchers' })
+      return
+    }
+    if (lower.includes('receipt')) {
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'receipt') } catch {}
+      onNavigate?.('erp', { erpSub: 'vouchers' })
+      return
+    }
+    if (lower.includes('metal sale')) {
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'sale') } catch {}
+      onNavigate?.('erp', { erpSub: 'vouchers' })
+      return
+    }
     if (lower.includes('bank')) { onNavigate?.('erp', { erpSub: 'accounts' }); return }
     if (lower.includes('voucher')) { onNavigate?.('erp', { erpSub: 'vouchers' }); return }
     if (lower.includes('supplier')) { onNavigate?.('erp', { erpSub: 'vendors' }); return }

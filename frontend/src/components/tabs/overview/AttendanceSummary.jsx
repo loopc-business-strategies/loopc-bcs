@@ -18,7 +18,7 @@ export default function AttendanceSummary({
       title="Attendance & Leave"
       action={
         <>
-          <button type="button" onClick={onApplyLeave} className="btn btn-primary btn-sm">
+          <button type="button" onClick={onApplyLeave} className="btn btn-primary btn-sm shrink-0 whitespace-nowrap !w-auto">
             Apply for Leave
           </button>
           {canViewHr && typeof onViewHr === 'function' ? (
