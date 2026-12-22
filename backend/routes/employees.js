@@ -305,7 +305,7 @@ const employeeCodeJoi = Joi.string().trim().allow('').max(40).custom((value, hel
   }
   return normalized
 }).messages({
-  'any.invalid': 'Employee code must match the tenant format (e.g. Lc/emp/0001 or EMP-001)',
+  'any.invalid': 'Employee code must match the tenant format (e.g. LOOPC/EMP/0001 or EMP-001)',
 })
 
 const createEmployeeSchema = Joi.object({

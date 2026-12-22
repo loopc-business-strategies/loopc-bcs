@@ -66,7 +66,7 @@ function isLoopcTenantHost() {
 function employeeCodeNumericSuffix(code, loopc = isLoopcTenantHost()) {
   const raw = String(code || '').trim()
   const match = loopc
-    ? (raw.match(/^Lc\/emp\/(\d{1,4})$/i) || raw.match(/^(\d{1,4})$/))
+    ? (raw.match(/^LOOPC\/EMP\/(\d{1,4})$/i) || raw.match(/^(\d{1,4})$/))
     : (raw.match(/^EMP-(\d{1,3})$/i) || raw.match(/^(\d{1,3})$/))
   if (!match) return Number.POSITIVE_INFINITY
   const n = Number(match[1])
@@ -86,10 +86,10 @@ function nextEmployeeCode(employees = []) {
   }
   for (let n = 1; n <= max; n += 1) {
     if (!occupied.has(n)) {
-      return loopc ? `Lc/emp/${String(n).padStart(4, '0')}` : `EMP-${String(n).padStart(3, '0')}`
+      return loopc ? `LOOPC/EMP/${String(n).padStart(4, '0')}` : `EMP-${String(n).padStart(3, '0')}`
     }
   }
-  return loopc ? 'Lc/emp/9999' : 'EMP-999'
+  return loopc ? 'LOOPC/EMP/9999' : 'EMP-999'
 }
 
 function interpolate(template, vars = {}) {

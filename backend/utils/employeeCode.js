@@ -12,12 +12,12 @@ function resolveEmployeeCodeSpec(tenant) {
   const key = String(tenant || getActiveTenantKey() || '').trim().toLowerCase()
   if (key === 'loopc') {
     return {
-      prefix: 'Lc/emp/',
-      prefixRe: /^Lc\/emp\//i,
-      codeRe: /^(?:Lc\/emp\/)?(\d+)$/i,
-      canonicalRe: /^Lc\/emp\/(\d{4})$/i,
-      occupiedRe: /^Lc\/emp\/(\d{1,4})$/i,
-      archOriginalRe: /^ARCH-(Lc\/emp\/\d{4})(?:-|$)/i,
+      prefix: 'LOOPC/EMP/',
+      prefixRe: /^LOOPC\/EMP\//i,
+      codeRe: /^(?:LOOPC\/EMP\/)?(\d+)$/i,
+      canonicalRe: /^LOOPC\/EMP\/(\d{4})$/i,
+      occupiedRe: /^LOOPC\/EMP\/(\d{1,4})$/i,
+      archOriginalRe: /^ARCH-(LOOPC\/EMP\/\d{4})(?:-|$)/i,
       digits: 4,
       maxSuffix: 9999,
     }
