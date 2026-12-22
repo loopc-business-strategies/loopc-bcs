@@ -417,19 +417,26 @@ function createTransactionAccountResolutionService({
     const ledgerDate = transaction.voucherMeta?.valueDate || transaction.date || new Date()
     await assertPeriod({ date: ledgerDate })
 
+    const txType = String(transaction.type || '').toLowerCase()
+    const preserveNativeCurrency = ['receipt', 'payment'].includes(txType)
+      && !shouldPostNetMainAmount
+      && currencyCode !== baseCurrencyCode
+      && Number.isFinite(exchangeRate)
+      && exchangeRate > 0
+
     const entry = await Ledger.create([{
       date: ledgerDate,
       debitAccountId: transaction.debitAccountId,
       creditAccountId: transaction.creditAccountId,
-      amount: toMoney(amountInBase),
+      amount: preserveNativeCurrency ? transactionAmount : toMoney(amountInBase),
       description: transaction.description || `${transaction.type} transaction`,
       referenceType,
       referenceId: transaction._id,
       createdBy: user._id,
       updatedBy: user._id,
       department: user.department,
-      currency: baseCurrencyCode,
-      exchangeRate: 1,
+      currency: preserveNativeCurrency ? currencyCode : baseCurrencyCode,
+      exchangeRate: preserveNativeCurrency ? exchangeRate : 1,
     }], writeOpts(session)).then((rows) => rows[0])
 
     const type = String(transaction.type || '').toLowerCase()
