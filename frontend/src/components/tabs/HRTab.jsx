@@ -57,26 +57,39 @@ const EMPTY_EMPLOYEE = {
 }
 
 /** Numeric suffix for EMP-NNN / bare digits; non-numeric / oversized codes sort last. */
-function employeeCodeNumericSuffix(code) {
-  const match = String(code || '').trim().match(/^EMP-(\d{1,3})$/i)
-    || String(code || '').trim().match(/^(\d{1,3})$/)
+function isLoopcTenantHost() {
+  if (typeof window === 'undefined') return false
+  const host = String(window.location?.hostname || '').toLowerCase()
+  return host.startsWith('loopc.') || host.includes('loopcstrategies') && !host.startsWith('mg.')
+}
+
+function employeeCodeNumericSuffix(code, loopc = isLoopcTenantHost()) {
+  const raw = String(code || '').trim()
+  const match = loopc
+    ? (raw.match(/^Lc\/emp\/(\d{1,4})$/i) || raw.match(/^(\d{1,4})$/))
+    : (raw.match(/^EMP-(\d{1,3})$/i) || raw.match(/^(\d{1,3})$/))
   if (!match) return Number.POSITIVE_INFINITY
   const n = Number(match[1])
-  if (!Number.isInteger(n) || n < 1 || n > 999) return Number.POSITIVE_INFINITY
+  const max = loopc ? 9999 : 999
+  if (!Number.isInteger(n) || n < 1 || n > max) return Number.POSITIVE_INFINITY
   return n
 }
 
-/** Smallest free EMP-NNN among active list (server /next-code is source of truth). */
+/** Smallest free code among active list (server /next-code is source of truth). */
 function nextEmployeeCode(employees = []) {
+  const loopc = isLoopcTenantHost()
+  const max = loopc ? 9999 : 999
   const occupied = new Set()
   for (const emp of employees) {
-    const suffix = employeeCodeNumericSuffix(emp?.employeeCode)
+    const suffix = employeeCodeNumericSuffix(emp?.employeeCode, loopc)
     if (Number.isFinite(suffix)) occupied.add(suffix)
   }
-  for (let n = 1; n <= 999; n += 1) {
-    if (!occupied.has(n)) return `EMP-${String(n).padStart(3, '0')}`
+  for (let n = 1; n <= max; n += 1) {
+    if (!occupied.has(n)) {
+      return loopc ? `Lc/emp/${String(n).padStart(4, '0')}` : `EMP-${String(n).padStart(3, '0')}`
+    }
   }
-  return 'EMP-999'
+  return loopc ? 'Lc/emp/9999' : 'EMP-999'
 }
 
 function interpolate(template, vars = {}) {

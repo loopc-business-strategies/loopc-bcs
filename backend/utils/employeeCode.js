@@ -1,50 +1,81 @@
 /**
- * Smallest-available EMP-001..EMP-999 allocation per tenant.
- * ARCH-* and oversized numeric codes do not occupy the 001–999 pool.
+ * Smallest-available employee code allocation per tenant.
+ * - loopc: Lc/emp/0001 .. Lc/emp/9999
+ * - default (mg, etc.): EMP-001 .. EMP-999
+ * ARCH-* and oversized numeric codes do not occupy the pool.
  */
+const { getActiveTenantKey } = require('../db/tenantModelProxy')
 
-const CODE_RE = /^(?:EMP-)?(\d+)$/i
-const CANONICAL_RE = /^EMP-(\d{3})$/i
 const MAX_SUFFIX = 999
 
-function parseEmployeeCodeSuffix(code) {
-  const match = String(code || '').trim().match(CODE_RE)
+function resolveEmployeeCodeSpec(tenant) {
+  const key = String(tenant || getActiveTenantKey() || '').trim().toLowerCase()
+  if (key === 'loopc') {
+    return {
+      prefix: 'Lc/emp/',
+      prefixRe: /^Lc\/emp\//i,
+      codeRe: /^(?:Lc\/emp\/)?(\d+)$/i,
+      canonicalRe: /^Lc\/emp\/(\d{4})$/i,
+      occupiedRe: /^Lc\/emp\/(\d{1,4})$/i,
+      archOriginalRe: /^ARCH-(Lc\/emp\/\d{4})(?:-|$)/i,
+      digits: 4,
+      maxSuffix: 9999,
+    }
+  }
+  return {
+    prefix: 'EMP-',
+    prefixRe: /^EMP-/i,
+    codeRe: /^(?:EMP-)?(\d+)$/i,
+    canonicalRe: /^EMP-(\d{3})$/i,
+    occupiedRe: /^EMP-(\d{1,3})$/i,
+    archOriginalRe: /^ARCH-(EMP-\d{3})(?:-|$)/i,
+    digits: 3,
+    maxSuffix: MAX_SUFFIX,
+  }
+}
+
+function parseEmployeeCodeSuffix(code, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
+  const match = String(code || '').trim().match(spec.codeRe)
   if (!match) return 0
   return Number(match[1]) || 0
 }
 
-/** True when code is EMP-001 .. EMP-999 (exactly three digits). */
-function isCanonicalEmployeeCode(code) {
+/** True when code is canonical for the active tenant (e.g. EMP-001..999 or Lc/emp/0001..9999). */
+function isCanonicalEmployeeCode(code, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const raw = String(code || '').trim()
-  const match = raw.match(CANONICAL_RE)
+  const match = raw.match(spec.canonicalRe)
   if (!match) return false
   const n = Number(match[1])
-  return Number.isInteger(n) && n >= 1 && n <= MAX_SUFFIX
+  return Number.isInteger(n) && n >= 1 && n <= spec.maxSuffix
 }
 
 /**
- * Format n as EMP-NNN. Throws if n is outside 1..999.
+ * Format n as canonical employee code for the active tenant.
  */
-function formatEmployeeCode(n) {
+function formatEmployeeCode(n, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const num = Number(n)
-  if (!Number.isInteger(num) || num < 1 || num > MAX_SUFFIX) {
-    throw new Error(`Employee code suffix must be an integer from 1 to ${MAX_SUFFIX}`)
+  if (!Number.isInteger(num) || num < 1 || num > spec.maxSuffix) {
+    throw new Error(`Employee code suffix must be an integer from 1 to ${spec.maxSuffix}`)
   }
-  return `EMP-${String(num).padStart(3, '0')}`
+  return `${spec.prefix}${String(num).padStart(spec.digits, '0')}`
 }
 
 /**
- * Occupied suffixes in the EMP-001..EMP-999 pool from a list of codes.
- * Ignores ARCH-*, non-EMP codes, and oversized EMP-NNNNNN.
+ * Occupied suffixes in the active tenant's pool from a list of codes.
+ * Ignores ARCH-*, non-matching codes, and oversized codes.
  */
-function collectOccupiedSuffixes(codes = []) {
+function collectOccupiedSuffixes(codes = [], tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const occupied = new Set()
   for (const code of codes) {
     const raw = String(code || '').trim()
-    const match = raw.match(/^EMP-(\d{1,3})$/i)
+    const match = raw.match(spec.occupiedRe)
     if (!match) continue
     const n = Number(match[1])
-    if (Number.isInteger(n) && n >= 1 && n <= MAX_SUFFIX) {
+    if (Number.isInteger(n) && n >= 1 && n <= spec.maxSuffix) {
       occupied.add(n)
     }
   }
@@ -52,19 +83,20 @@ function collectOccupiedSuffixes(codes = []) {
 }
 
 /**
- * Smallest free EMP-NNN among all docs (canonical EMP-001..999 only occupy slots).
+ * Smallest free canonical employee code among all docs in the tenant.
  */
-async function allocateNextEmployeeCode(Model) {
+async function allocateNextEmployeeCode(Model, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const rows = await Model.find({})
     .select('employeeCode')
     .lean()
-  const occupied = collectOccupiedSuffixes(rows.map((row) => row.employeeCode))
-  for (let n = 1; n <= MAX_SUFFIX; n += 1) {
+  const occupied = collectOccupiedSuffixes(rows.map((row) => row.employeeCode), tenant)
+  for (let n = 1; n <= spec.maxSuffix; n += 1) {
     if (!occupied.has(n)) {
-      return formatEmployeeCode(n)
+      return formatEmployeeCode(n, tenant)
     }
   }
-  const err = new Error(`No free employee codes left (EMP-001 to EMP-${MAX_SUFFIX}).`)
+  const err = new Error(`No free employee codes left (${formatEmployeeCode(1, tenant)} to ${formatEmployeeCode(spec.maxSuffix, tenant)}).`)
   err.code = 'EMP_CODE_POOL_EXHAUSTED'
   throw err
 }
@@ -79,25 +111,26 @@ async function employeeCodeExists(Model, code, excludeId = null) {
 }
 
 /**
- * Normalize bare digits or EMP-N to canonical EMP-NNN when in 1..999.
+ * Normalize bare digits or prefixed code to canonical format for the active tenant.
  * Oversized numeric codes return '' (invalid for assignment).
  * Non-numeric codes are left unchanged (legacy labels).
  */
-function normalizeEmployeeCodeFormat(code) {
+function normalizeEmployeeCodeFormat(code, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const raw = String(code || '').trim()
   if (!raw) return ''
-  if (/^(?:EMP-)?\d+$/i.test(raw)) {
-    const digits = String(raw).replace(/^EMP-/i, '')
-    if (digits.length > 3) return ''
+  if (spec.codeRe.test(raw)) {
+    const digits = String(raw).replace(spec.prefixRe, '')
+    if (digits.length > spec.digits) return ''
     const n = Number(digits)
-    if (!Number.isInteger(n) || n < 1 || n > MAX_SUFFIX) return ''
-    return formatEmployeeCode(n)
+    if (!Number.isInteger(n) || n < 1 || n > spec.maxSuffix) return ''
+    return formatEmployeeCode(n, tenant)
   }
   return raw
 }
 
 /**
- * Build unique ARCH-EMP-NNN-shortId (or ARCH-{code}-shortId) for soft-deleted rows.
+ * Build unique ARCH-{code}-shortId for soft-deleted rows.
  */
 function archiveEmployeeCodeLabel(code, employeeId) {
   const shortId = String(employeeId || '').slice(-6) || 'x'
@@ -107,19 +140,18 @@ function archiveEmployeeCodeLabel(code, employeeId) {
 }
 
 /**
- * Prefer client code when canonical + unique; otherwise allocate smallest free EMP-N.
+ * Prefer client code when canonical + unique; otherwise allocate smallest free code.
  */
-async function resolveEmployeeCodeForCreate(Model, requestedCode, excludeId = null) {
-  const requested = normalizeEmployeeCodeFormat(String(requestedCode || '').trim())
-  if (requested && isCanonicalEmployeeCode(requested) && !(await employeeCodeExists(Model, requested, excludeId))) {
+async function resolveEmployeeCodeForCreate(Model, requestedCode, excludeId = null, tenant) {
+  const requested = normalizeEmployeeCodeFormat(String(requestedCode || '').trim(), tenant)
+  if (requested && isCanonicalEmployeeCode(requested, tenant) && !(await employeeCodeExists(Model, requested, excludeId))) {
     return requested
   }
-  return allocateNextEmployeeCode(Model)
+  return allocateNextEmployeeCode(Model, tenant)
 }
 
 /**
- * Free EMP codes on soft-delete by renaming to ARCH-… (history stays on the same _id).
- * Archives any non-ARCH code (canonical EMP-NNN and oversized EMP-518415x alike).
+ * Free codes on soft-delete by renaming to ARCH-… (history stays on the same _id).
  * Returns the new archived code, or null if no rename was needed.
  */
 async function releaseEmployeeCodeOnArchive(Model, employee) {
@@ -144,35 +176,35 @@ async function releaseEmployeeCodeOnArchive(Model, employee) {
   return archived
 }
 
-const ARCH_ORIGINAL_RE = /^ARCH-(EMP-\d{3})(?:-|$)/i
-
-/** Prefer original EMP-NNN encoded in ARCH-EMP-NNN-… when reactivating. */
-function originalCodeFromArchived(code) {
+/** Prefer original canonical code encoded in ARCH-{code}-… when reactivating. */
+function originalCodeFromArchived(code, tenant) {
+  const spec = resolveEmployeeCodeSpec(tenant)
   const raw = String(code || '').trim()
-  if (isCanonicalEmployeeCode(raw)) return raw
-  const match = raw.match(ARCH_ORIGINAL_RE)
+  if (isCanonicalEmployeeCode(raw, tenant)) return formatEmployeeCode(parseEmployeeCodeSuffix(raw, tenant), tenant)
+  const match = raw.match(spec.archOriginalRe)
   if (!match) return ''
-  if (!isCanonicalEmployeeCode(match[1])) return ''
-  return formatEmployeeCode(parseEmployeeCodeSuffix(match[1]))
+  if (!isCanonicalEmployeeCode(match[1], tenant)) return ''
+  return formatEmployeeCode(parseEmployeeCodeSuffix(match[1], tenant), tenant)
 }
 
 /**
- * Reactivate: restore original EMP-NNN if free; otherwise allocate smallest available.
+ * Reactivate: restore original canonical code if free; otherwise allocate smallest available.
  */
-async function restoreOrAllocateOnReactivate(Model, employee) {
-  const preferred = originalCodeFromArchived(employee?.employeeCode)
+async function restoreOrAllocateOnReactivate(Model, employee, tenant) {
+  const preferred = originalCodeFromArchived(employee?.employeeCode, tenant)
   if (preferred && !(await employeeCodeExists(Model, preferred, employee._id))) {
     return preferred
   }
-  if (isCanonicalEmployeeCode(employee?.employeeCode)
+  if (isCanonicalEmployeeCode(employee?.employeeCode, tenant)
     && !(await employeeCodeExists(Model, employee.employeeCode, employee._id))) {
-    return employee.employeeCode
+    return formatEmployeeCode(parseEmployeeCodeSuffix(employee.employeeCode, tenant), tenant)
   }
-  return allocateNextEmployeeCode(Model)
+  return allocateNextEmployeeCode(Model, tenant)
 }
 
 module.exports = {
   MAX_SUFFIX,
+  resolveEmployeeCodeSpec,
   parseEmployeeCodeSuffix,
   formatEmployeeCode,
   isCanonicalEmployeeCode,
