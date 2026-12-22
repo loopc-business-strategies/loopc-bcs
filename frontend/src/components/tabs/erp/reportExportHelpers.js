@@ -14,6 +14,12 @@ import {
   trialMoneyValues,
 } from './reportDisplayOptions'
 
+// Ledger `amount` is native currency (e.g. UZS); Day Book shows base so rows match its base totals.
+export function dayBookBaseAmount(row = {}) {
+  if (row.baseAmount !== undefined && row.baseAmount !== null) return Number(row.baseAmount) || 0
+  return Number(row.amount || 0) * Number(row.exchangeRate ?? 1)
+}
+
 const REPORT_VIEW_LABELS = {
   summary: 'Summary',
   trial: 'Trial Balance',
@@ -360,7 +366,7 @@ export function buildReportPdfTable({
         row.description || '',
         row.debitAccountId?.accountCode || '',
         row.creditAccountId?.accountCode || '',
-        formatMoney(row.amount),
+        formatMoney(dayBookBaseAmount(row)),
       ]),
     }
   }
@@ -471,8 +477,8 @@ export function buildReportExportPayload({
         row.description || '',
         row.debitAccountId?.accountCode || '',
         row.creditAccountId?.accountCode || '',
-        convertAmount(row.amount),
-        displayCurrency || row.currency || 'USD',
+        convertAmount(dayBookBaseAmount(row)),
+        displayCurrency || baseCurrency || 'USD',
       ])
     })
     return { rows, fileBase: `day-book-${stamp}`, sheetName: 'Day Book', successLabel: 'Day book' }

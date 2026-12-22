@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import CurrencyStatementTable, { currencyRowMetaMap } from '../CurrencyStatementTable'
 import { buildCurrencyBalanceSheetModel, buildCurrencyProfitLossModel, buildCurrencyTrialBalanceModel } from '../currencyTrialBalanceExport'
 import { trialBalanceRowsForView } from '../trialBalanceReportRows'
+import { dayBookBaseAmount } from '../reportExportHelpers'
 import { filterActiveAccounts } from '../accountDropdownHelpers'
 import {
   buildReportYearOptions,
@@ -848,7 +849,14 @@ export default function ERPReportsTab({
                         <td style={{ padding: '0.5rem' }}>{entry.description || '-'}</td>
                         <td style={{ padding: '0.5rem' }}>{entry.debitAccountId?.accountCode} - {entry.debitAccountId?.accountName}</td>
                         <td style={{ padding: '0.5rem' }}>{entry.creditAccountId?.accountCode} - {entry.creditAccountId?.accountName}</td>
-                        <td style={{ padding: '0.5rem', textAlign: 'right', fontWeight: '700' }}>{formatMoney(entry.amount || 0)}</td>
+                        <td style={{ padding: '0.5rem', textAlign: 'right', fontWeight: '700' }}>
+                          {formatMoney(dayBookBaseAmount(entry))}
+                          {entry.currency && String(entry.currency).toUpperCase() !== String(baseCurrencyCode || 'USD').toUpperCase() && (
+                            <div style={{ fontWeight: 400, fontSize: '0.74rem', color: C.inkSoft }}>
+                              {formatMoneyBase(entry.amount || 0, String(entry.currency).toUpperCase())}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,4 +1,4 @@
-const { toMoney: sharedToMoney } = require('../../shared/money')
+const { toMoney: sharedToMoney, postingMoney } = require('../../shared/money')
 
 /** Base money posting/report contract (2dp). Prefer injected `toMoney` from callers. */
 const defaultToMoney = sharedToMoney
@@ -102,14 +102,14 @@ function summarizeProfitLossEntriesFromLedgerRows(
     const signed = Number(row.amount || 0)
     if (!includeZero && Math.abs(signed) < 0.005) return
     totalIncome += signed
-    incomeBreakdown.push({ ...row, amount: toMoney(signed) })
+    incomeBreakdown.push({ ...row, amount: toMoney(signed), amountExact: postingMoney(signed) })
   })
 
   expenseNetMap.forEach((row) => {
     const clamped = Math.max(Number(row.amount || 0), 0)
     if (!includeZero && clamped < 0.005) return
     totalExpense += clamped
-    expenseBreakdown.push({ ...row, amount: toMoney(clamped) })
+    expenseBreakdown.push({ ...row, amount: toMoney(clamped), amountExact: postingMoney(clamped) })
   })
 
   incomeBreakdown.sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0))
@@ -135,9 +135,8 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
   const equity = []
   let incomeSignedTotal = 0
   let expenseSignedTotal = 0
-  // Totals sum unrounded balances; per-row 2dp rounding would drift totals on 6dp ledgers.
-  const rawBalanceByRow = new WeakMap()
-  const rawRowBalance = (row) => (rawBalanceByRow.has(row) ? rawBalanceByRow.get(row) : Number(row?.balance || 0))
+  // Totals sum balanceExact; per-row 2dp rounding would drift totals on 6dp ledgers.
+  const rawRowBalance = (row) => Number(row?.balanceExact ?? row?.balance ?? 0)
 
   const keepRow = (balance) => includeZero || Math.abs(Number(balance || 0)) > BALANCE_SHEET_ZERO_EPS
 
@@ -168,12 +167,12 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
       normalSection,
       classification,
       balance: toMoney(balance),
+      balanceExact: postingMoney(balance),
       signedBalance: toMoney(signedBalance),
       direction,
       isReclassified: classification !== normalSection,
       isCurrent: isCurrentBalanceSheetAccount(account),
     }
-    rawBalanceByRow.set(row, Number(balance) || 0)
     return row
   }
 
@@ -220,6 +219,7 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
       accountCode: 'RETAINED',
       accountName: 'Current Period Earnings',
       balance: retainedEarnings,
+      balanceExact: postingMoney(rawRetainedEarnings),
       signedBalance: toMoney(-retainedEarnings),
       direction: retainedEarnings >= 0 ? 'Cr' : 'Dr',
       classification: 'Equity',
@@ -227,7 +227,6 @@ function buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includ
       isReclassified: false,
       isCurrent: false,
     }
-    rawBalanceByRow.set(retainedRow, rawRetainedEarnings)
     equity.push(retainedRow)
   }
 

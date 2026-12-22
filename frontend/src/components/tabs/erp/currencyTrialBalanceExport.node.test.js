@@ -136,4 +136,48 @@ describe('currency balance sheet export', () => {
     expect(total[5]).toBe('13,300.00')
     expect(total[6]).toBe('13,300.00')
   })
+
+  it('sums exact 6dp fields for Gross Total so cent rounding does not drift', () => {
+    const exactRows = [0.004, 0.004, 0.004].map((value, index) => ({
+      accountCode: `10${index}`,
+      accountName: `Asset ${index}`,
+      accountType: 'Asset',
+      debit: 0,
+      credit: 0,
+      net: 0,
+      debitExact: value,
+      creditExact: 0,
+      netExact: value,
+    }))
+    exactRows.push({
+      accountCode: '3000',
+      accountName: 'Owner Equity',
+      accountType: 'Equity',
+      debit: 0,
+      credit: 0.01,
+      net: -0.01,
+      debitExact: 0,
+      creditExact: 0.012,
+      netExact: -0.012,
+    })
+    const trial = buildCurrencyTrialBalanceModel({ rows: exactRows })
+    const trialTotal = trial.body[trial.body.length - 1]
+    expect(trialTotal[5]).toBe('0.01')
+    expect(trialTotal[6]).toBe('0.01')
+
+    const sheet = buildCurrencyBalanceSheetModel({
+      assets: [0.004, 0.004, 0.004].map((value, index) => ({
+        accountCode: `10${index}`, accountName: `Asset ${index}`, balance: 0, balanceExact: value, direction: 'Dr',
+      })),
+      equity: [{ accountCode: '3000', accountName: 'Owner Equity', balance: 0.01, balanceExact: 0.012, direction: 'Cr' }],
+    })
+    const sheetTotal = sheet.body[sheet.body.length - 1]
+    expect(sheetTotal[5]).toBe(sheetTotal[6])
+
+    const pnl = buildCurrencyProfitLossModel({
+      income: [{ accountCode: '4000', accountName: 'Sales', amount: 0, amountExact: 0.004 }, { accountCode: '4100', accountName: 'Other', amount: 0, amountExact: 0.004 }],
+      expenses: [],
+    })
+    expect(pnl.incomeBook).toBeCloseTo(0.008, 6)
+  })
 })

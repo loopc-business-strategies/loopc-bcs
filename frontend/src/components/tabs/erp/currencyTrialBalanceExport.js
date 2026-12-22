@@ -38,10 +38,11 @@ function blankTotals() {
   return { balanceDebit: 0, balanceCredit: 0, amountDebit: 0, amountCredit: 0, net: 0 }
 }
 
+// Totals sum the *Exact (6dp) fields when present; summing 2dp rows drifts by cents.
 function addRow(total, row, convert) {
-  const debit = Number(row?.debit || 0)
-  const credit = Number(row?.credit || 0)
-  const net = Number(row?.net || 0)
+  const debit = Number(row?.debitExact ?? row?.debit ?? 0)
+  const credit = Number(row?.creditExact ?? row?.credit ?? 0)
+  const net = Number(row?.netExact ?? row?.net ?? 0)
   total.balanceDebit += debit
   total.balanceCredit += credit
   total.amountDebit += Number(convert(debit) || 0)
@@ -260,8 +261,9 @@ export function buildCurrencyProfitLossModel({
   let incomeShown = 0
   ;(income || []).slice().sort(compareCode).forEach((row) => {
     const amount = Number(row.amount || 0)
-    incomeBook += amount
-    incomeShown += shown(amount)
+    const exact = Number(row.amountExact ?? row.amount ?? 0)
+    incomeBook += exact
+    incomeShown += shown(exact)
     push(creditLine(row.accountName || '', row.accountCode || '', division, amount, shown(amount)), 'account')
   })
   push(['Sub Total - INCOME', '', '', '', '', '', '', '', formatTrialMoneyCell(incomeShown)], 'subtotal')
@@ -277,11 +279,12 @@ export function buildCurrencyProfitLossModel({
     let groupShown = 0
     accounts.forEach((row) => {
       const amount = Number(row.amount || 0)
-      expenseBook += amount
-      const converted = shown(amount)
-      expenseShown += converted
-      groupShown += converted
-      push(debitLine(row.accountName || '', row.accountCode || '', division, amount, converted), 'account')
+      const exact = Number(row.amountExact ?? row.amount ?? 0)
+      expenseBook += exact
+      const convertedExact = shown(exact)
+      expenseShown += convertedExact
+      groupShown += convertedExact
+      push(debitLine(row.accountName || '', row.accountCode || '', division, amount, shown(amount)), 'account')
     })
     push([`Sub Total - ${title}`, '', '', '', '', '', '', formatTrialMoneyCell(groupShown), ''], 'subtotal')
   })
@@ -416,10 +419,11 @@ export function buildCurrencyBalanceSheetModel({
     rows.forEach((row) => {
       const book = Math.abs(Number(row.balance || 0))
       const shown = shownOf(book)
+      const exactShown = shownOf(Math.abs(Number(row.balanceExact ?? row.balance ?? 0)))
       const credit = String(row.direction || 'Dr').toLowerCase().startsWith('c')
-      totals.signed += credit ? -shown : shown
-      if (credit) totals.amountCredit += shown
-      else totals.amountDebit += shown
+      totals.signed += credit ? -exactShown : exactShown
+      if (credit) totals.amountCredit += exactShown
+      else totals.amountDebit += exactShown
       push(credit
         ? creditLine(row.accountName || '', row.accountCode || '', division, book, shown)
         : debitLine(row.accountName || '', row.accountCode || '', division, book, shown), 'account')

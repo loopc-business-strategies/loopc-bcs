@@ -61,6 +61,7 @@ const {
   presentMetalGrams,
   hasMetalGrams,
 } = require('../../services/erpAccounting/trialBalanceMetalGrams')
+const { postingMoney } = require('../../shared/money')
 
 function reportTenantKey(req) {
   return resolveRequestTenantKey(req)
@@ -270,6 +271,9 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       debit: toMoney(item.debit),
       credit: toMoney(item.credit),
       net: toMoney(Number(item.openingNet || 0) + item.debit - item.credit),
+      debitExact: postingMoney(item.debit),
+      creditExact: postingMoney(item.credit),
+      netExact: postingMoney(Number(item.openingNet || 0) + item.debit - item.credit),
       isActive: item.account.isActive !== false,
       ...metalForAccount(item.account._id),
     }))
@@ -681,7 +685,7 @@ router.get('/reports/day-book', protect, reportExportLimiter, async (req, res) =
     const [accountDocs, rawEntries, totalsAgg, summaryAgg] = await Promise.all([
       ChartOfAccount.find({ isActive: true }).select('_id accountCode accountName').lean(),
       Ledger.find(query)
-        .select('date referenceType amount exchangeRate debitAccountId creditAccountId description createdAt')
+        .select('date referenceType amount currency exchangeRate debitAccountId creditAccountId description createdAt')
         .sort({ date: 1, createdAt: 1 })
         .limit(limit + 1)
         .lean(),
@@ -712,6 +716,7 @@ router.get('/reports/day-book', protect, reportExportLimiter, async (req, res) =
     const accountById = new Map(accountDocs.map((acc) => [String(acc._id), acc]))
     const entries = cappedRaw.map((entry) => ({
       ...entry,
+      baseAmount: postingMoney(Number(entry.amount || 0) * Number(entry.exchangeRate ?? 1)),
       debitAccountId: accountById.get(String(entry.debitAccountId)) || entry.debitAccountId,
       creditAccountId: accountById.get(String(entry.creditAccountId)) || entry.creditAccountId,
     }))

@@ -3,6 +3,10 @@
  * Purchases are intentionally NOT injected into COGS — they debit stock assets.
  */
 
+const { postingMoney } = require('../../shared/money')
+
+const exactAmount = (row) => Number(row?.amountExact ?? row?.amount ?? 0)
+
 async function placeAmountOnBreakdown(rows, code, fallbackName, amount, { ChartOfAccount, toMoney }) {
   if (!(amount > 0)) return
   let row = rows.find((item) => String(item.accountCode) === code)
@@ -21,6 +25,7 @@ async function placeAmountOnBreakdown(rows, code, fallbackName, amount, { ChartO
     rows.push(row)
   }
   row.amount = toMoney(amount)
+  row.amountExact = postingMoney(amount)
 }
 
 async function applySalesAndPurchasesToPnl({ ChartOfAccount, toMoney, summary, metalVouchers }) {
@@ -33,20 +38,22 @@ async function applySalesAndPurchasesToPnl({ ChartOfAccount, toMoney, summary, m
     income,
     '4000',
     'Sales Revenue',
-    Math.max(Number(salesRow?.amount || 0), sales),
+    Math.max(exactAmount(salesRow), sales),
     { ChartOfAccount, toMoney },
   )
 
   income.sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0))
   expense.sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0))
-  const totalIncome = toMoney(income.reduce((sum, row) => sum + Number(row.amount || 0), 0))
-  const totalExpense = toMoney(expense.reduce((sum, row) => sum + Number(row.amount || 0), 0))
+  const rawIncome = income.reduce((sum, row) => sum + exactAmount(row), 0)
+  const rawExpense = expense.reduce((sum, row) => sum + exactAmount(row), 0)
+  const totalIncome = toMoney(rawIncome)
+  const totalExpense = toMoney(rawExpense)
   return {
     incomeBreakdown: income,
     expenseBreakdown: expense,
     totalIncome,
     totalExpense,
-    netProfit: toMoney(totalIncome - totalExpense),
+    netProfit: toMoney(rawIncome - rawExpense),
     topIncome: income.slice(0, 10),
     topExpenses: expense.slice(0, 10),
     grossMarginPct: totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 10000) / 100 : 0,
