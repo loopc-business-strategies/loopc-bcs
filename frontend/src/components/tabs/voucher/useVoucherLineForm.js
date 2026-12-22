@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { parseAmount, roundMoney } from '../../../utils/money'
+import { parseAmount, postingMoney } from '../../../utils/money'
 import {
   emptyLine,
   getAccountCodeValue,
@@ -218,10 +218,10 @@ export function useVoucherLineForm({
 
     if ((source === 'amountFC' || source === 'rate') && parsedAmountFC !== null) {
       const computedLC = rate > 0 ? parsedAmountFC / rate : 0
-      nextAmountLC = Number.isFinite(computedLC) ? String(roundMoney(computedLC, lcCur)) : nextAmountLC
+      nextAmountLC = Number.isFinite(computedLC) ? String(postingMoney(computedLC)) : nextAmountLC
     } else if (source === 'amountLC' && parsedAmountLC !== null) {
       const computedFC = parsedAmountLC * rate
-      nextAmountFC = Number.isFinite(computedFC) ? String(roundMoney(computedFC, fcCur)) : nextAmountFC
+      nextAmountFC = Number.isFinite(computedFC) ? String(postingMoney(computedFC)) : nextAmountFC
     }
 
     const amountLCForTotal = parseEditableNumber(nextAmountLC)
@@ -233,7 +233,7 @@ export function useVoucherLineForm({
       vatPer: '',
       vatAmountFC: '',
       vatAmountLC: '',
-      amountWithVAT: amountLCForTotal !== null ? String(roundMoney(amountLCForTotal, lcCur)) : '',
+      amountWithVAT: amountLCForTotal !== null ? String(postingMoney(amountLCForTotal)) : '',
     }
   }
 

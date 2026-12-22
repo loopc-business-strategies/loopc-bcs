@@ -10,6 +10,7 @@ const {
   isMetalProductTransferType,
 } = require('../../utils/metalStockVoucherTypes')
 const { withSession, writeOpts } = require('../../utils/mongoTransaction')
+const { postingMoney } = require('../../shared/money')
 
 function createVoucherVatService({
   ensureAccountByCode,
@@ -42,7 +43,7 @@ function createVoucherVatService({
     if (!lines.length) return 0
 
     const total = lines.reduce((sum, line) => sum + resolveVoucherLineVatAmount(line), 0)
-    return toMoney(total)
+    return postingMoney(total)
   }
 
   /**
@@ -55,10 +56,10 @@ function createVoucherVatService({
     const rate = Number(exchangeRate)
     const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 1
     if (code === base || safeRate === 1) {
-      return { amount: toMoney(vatAmount), currency: code === base ? base : code, exchangeRate: code === base ? 1 : safeRate }
+      return { amount: postingMoney(vatAmount), currency: code === base ? base : code, exchangeRate: code === base ? 1 : safeRate }
     }
     return {
-      amount: toMoney(Number(vatAmount) / safeRate),
+      amount: postingMoney(Number(vatAmount) / safeRate),
       currency: code,
       exchangeRate: safeRate,
     }
@@ -72,7 +73,7 @@ function createVoucherVatService({
       const amount = Number(line.totalAmount || line.amountLC || line.metalAmount || 0)
       return sum + (Number.isFinite(amount) ? amount : 0)
     }, 0)
-    return toMoney(total)
+    return postingMoney(total)
   }
 
   const resolveVatPostingAccounts = async ({ user, tx, resolvedAccounts, session = null }) => {

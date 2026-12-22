@@ -1,4 +1,4 @@
-import { parseAmount, toMoney, roundMoney, formatAmount, formatMoney } from '../../../utils/money.js'
+import { parseAmount, toMoney, roundMoney, postingMoney, formatAmount, formatMoney } from '../../../utils/money.js'
 
 const JV_MODE_META = {
   journal: { label: 'Normal JV', badge: 'JOURNAL VOUCHER', prefix: 'Jv', referenceType: 'journal' },
@@ -37,7 +37,7 @@ const convertJvAmountBetweenCurrencies = (amount, fromCurrency, toCurrency, curr
   if (!Number.isFinite(valueInBase)) return null
   const converted = to === base ? valueInBase : (toRate > 0 ? valueInBase / toRate : NaN)
   if (!Number.isFinite(converted)) return null
-  return roundMoney(converted, to)
+  return postingMoney(converted, to)
 }
 
 const buildJvDocNo = (ledger = [], mode = 'journal', now = new Date()) => {
@@ -589,7 +589,7 @@ function mergeConsecutiveJvLinesSameAccountAndSide(lines, amountCurrencyCode = '
   if (!Array.isArray(lines) || lines.length < 2) return lines
   const roundAmt = (value) => (
     amountCurrencyCode
-      ? roundMoney(value, amountCurrencyCode)
+      ? postingMoney(value, amountCurrencyCode)
       : toMoney(value)
   )
   const out = []
@@ -646,7 +646,7 @@ function mergeJvLinesByAccountAndSide(lines, amountCurrencyCode = '') {
   if (!Array.isArray(lines) || lines.length < 2) return lines
   const roundAmt = (value) => (
     amountCurrencyCode
-      ? roundMoney(value, amountCurrencyCode)
+      ? postingMoney(value, amountCurrencyCode)
       : toMoney(value)
   )
   const out = []
@@ -726,7 +726,7 @@ function reconstructJvEditLines(editableEntries, entry, {
         accountId: drId,
         accountInput: `${e.debitAccountId.accountCode} - ${e.debitAccountId.accountName}`,
         description: lineDesc,
-        debit: roundMoney(debitAmount, displayCur || baseCurrencyCode),
+        debit: postingMoney(debitAmount, displayCur || baseCurrencyCode),
         credit: '',
       })
     }
@@ -744,7 +744,7 @@ function reconstructJvEditLines(editableEntries, entry, {
         accountInput: `${e.creditAccountId.accountCode} - ${e.creditAccountId.accountName}`,
         description: lineDesc,
         debit: '',
-        credit: roundMoney(creditAmount, displayCur || baseCurrencyCode),
+        credit: postingMoney(creditAmount, displayCur || baseCurrencyCode),
       })
     }
   }
@@ -820,7 +820,7 @@ function buildJvPostingPayloads({
     if (!strictUseDocCurrency) {
       for (const row of entries) {
         const fcRaw = Number(row.amount) / headerFxRate
-        const postAmt = roundMoney(fcRaw, headerCur)
+        const postAmt = postingMoney(fcRaw, headerCur)
         if (!Number.isFinite(postAmt) || postAmt <= 0) {
           return {
             error: 'A JV line would round to zero in the header currency; adjust amounts or the FX rate.',
@@ -842,7 +842,7 @@ function buildJvPostingPayloads({
         postRate = headerFxRate
       } else {
         const fcRaw = pairBase / headerFxRate
-        postAmount = roundMoney(fcRaw, headerCur)
+        postAmount = postingMoney(fcRaw, headerCur)
         postCurrency = headerCur
         postRate = headerFxRate
       }

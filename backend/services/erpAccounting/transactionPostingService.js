@@ -26,7 +26,7 @@ function createTransactionPostingService(deps) {
     effectiveTransactionDate,
   } = deps
   const { withSession, writeOpts } = require('../../utils/mongoTransaction')
-  const { roundMoney } = require('../../shared/money')
+  const { postingMoney } = require('../../shared/money')
   const { applyVoucherLedgerSplit } = require('./voucherLedgerSplit')
   const { ensureDiscountPremiumCollectedAccount } = require('./metalFixingPlAccounts')
 
@@ -251,7 +251,7 @@ function createTransactionPostingService(deps) {
           }, 0)
 
           const premiumCurrency = String(tx.currency || baseCurrencyCode || 'USD').toUpperCase()
-          const roundedPremiumImpact = roundMoney(unfixedPremiumAmount, premiumCurrency)
+          const roundedPremiumImpact = postingMoney(unfixedPremiumAmount)
           const isDiscountImpact = roundedPremiumImpact < 0
           const postingAmount = Math.abs(roundedPremiumImpact)
           const discountPremiumAccount = await ensureDiscountPremiumCollectedAccount({

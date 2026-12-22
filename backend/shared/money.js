@@ -99,6 +99,18 @@ function toMoney(value) {
   return Number(Number(value || 0).toFixed(2))
 }
 
+/**
+ * Voucher POSTING precision (ledger rows, voucher lines, fixing, VAT, FX diffs).
+ * Keeps 6 decimals so no digits are lost (e.g. $24.991733 = 302,400 UZS exactly).
+ * Reports/statement display still format to 2dp via formatters.
+ */
+const POSTING_DECIMALS = 6
+function postingMoney(value) {
+  const n = Number(value || 0)
+  if (!Number.isFinite(n)) return 0
+  return Number(n.toFixed(POSTING_DECIMALS))
+}
+
 function parseNumber(value, fallback = 0) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : fallback
@@ -287,6 +299,8 @@ function amountToWords(amount, options = {}) {
 
 const api = {
   toMoney,
+  postingMoney,
+  POSTING_DECIMALS,
   roundMoney,
   parseNumber,
   parseAmount,

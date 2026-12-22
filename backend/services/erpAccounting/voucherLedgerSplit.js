@@ -7,10 +7,11 @@
 
 const AMOUNT_TOLERANCE = 0.02
 
+// Posting precision: 6dp so split slices keep every digit (no 2dp loss).
 function toMoney(value) {
   const amount = Number(value || 0)
   if (!Number.isFinite(amount)) return 0
-  return Math.round(amount * 100) / 100
+  return Number(amount.toFixed(6))
 }
 
 function amountsMatch(left, right) {

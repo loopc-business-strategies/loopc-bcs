@@ -6,6 +6,7 @@
 const { applyPartyAccountPriority } = require('../../utils/transactionPartyAccounts')
 const { isMetalTransferType, isMetalProductTransferType, isMetalStockType } = require('../../utils/metalStockVoucherTypes')
 const { withSession, writeOpts } = require('../../utils/mongoTransaction')
+const { postingMoney } = require('../../shared/money')
 const {
   resolveVoucherMetalCode,
   ensureMetalFixingPlAccount,
@@ -424,19 +425,13 @@ function createTransactionAccountResolutionService({
       && Number.isFinite(exchangeRate)
       && exchangeRate > 0
 
-    // USD metal purchase/sale: keep full precision (6dp) instead of 2dp cents.
-    const isUsdMetalPreciseLedger = ['sale', 'purchase'].includes(txType)
-      && isMetalStockType(txType)
-      && currencyCode === baseCurrencyCode
-      && baseCurrencyCode === 'USD'
-
     const entry = await Ledger.create([{
       date: ledgerDate,
       debitAccountId: transaction.debitAccountId,
       creditAccountId: transaction.creditAccountId,
       amount: preserveNativeCurrency
         ? transactionAmount
-        : (isUsdMetalPreciseLedger ? Number(Number(amountInBase).toFixed(6)) : toMoney(amountInBase)),
+        : postingMoney(amountInBase),
       description: transaction.description || `${transaction.type} transaction`,
       referenceType,
       referenceId: transaction._id,
@@ -497,7 +492,7 @@ function createTransactionAccountResolutionService({
         const rawDiffInBase = Math.abs(fcDiff) * referenceRate
 
         if (rawDiffInBase >= FX_REVALUATION_EPSILON) {
-          const diffInBase = toMoney(rawDiffInBase)
+          const diffInBase = postingMoney(rawDiffInBase)
           const isGain = type === 'payment' ? fcDiff < 0 : fcDiff > 0
           const accounts = await resolveExchangeAdjustmentAccounts({
             user,

@@ -8,6 +8,8 @@ const api = moneyNs.default || moneyNs
 
 export const toMoney = api.toMoney
 export const roundMoney = api.roundMoney
+// Voucher posting precision (6dp, no loss). Display still uses formatters at 2dp.
+export const postingMoney = api.postingMoney
 export const parseNumber = api.parseNumber
 export const parseAmount = api.parseAmount
 export const formatAmount = api.formatAmount

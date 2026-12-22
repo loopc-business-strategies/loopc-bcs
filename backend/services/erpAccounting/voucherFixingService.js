@@ -16,7 +16,7 @@ const {
   listActiveVoucherFixings,
 } = require('./metalPositionPolicy')
 const { withSession, writeOpts } = require('../../utils/mongoTransaction')
-const { roundMoney } = require('../../shared/money')
+const { postingMoney } = require('../../shared/money')
 
 const FIXING_WEIGHT_EPSILON = 0.0005
 const FIXING_RATE_TYPES = ['OZ', 'GRAM', 'KG']
@@ -63,7 +63,7 @@ function resolveFixingRateQuantity(pureWeight, rateType) {
 
 function computeVoucherFixingAmount({ pureWeight, rate, rateType, currency }) {
   const value = resolveFixingRateQuantity(pureWeight, rateType) * Number(rate || 0)
-  return roundMoney(value, String(currency || 'USD').toUpperCase())
+  return postingMoney(value)
 }
 
 function summarizeVoucherFixingState(tx = {}) {
@@ -287,7 +287,7 @@ function createVoucherFixingService({
       date: fixingDate,
       debitAccountId: tx.debitAccountId,
       creditAccountId: tx.creditAccountId,
-      amount: roundMoney(amount * exchangeRate, baseCurrencyCode),
+      amount: postingMoney(amount * exchangeRate),
       description,
       referenceType: 'voucher_fixing',
       referenceId: fixingId,
