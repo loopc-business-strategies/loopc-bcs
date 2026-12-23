@@ -305,7 +305,7 @@ export default function VoucherListPanel({
           )}
         </div>
       ) : (
-        <div ref={scrollRef} style={{ overflow: 'auto', maxHeight: virtEnabled ? 560 : undefined }}>
+        <div ref={scrollRef} style={{ overflow: 'auto', maxHeight: virtEnabled ? 'max(560px, calc(100vh - 260px))' : undefined }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ background: S.headerBg }}>
