@@ -1019,5 +1019,10 @@
   "noUpcomingCashflow": "لا توجد بنود نقدية قادمة في هذه الفترة.",
   "signInToLoad": "سجّل الدخول للتحميل.",
   "failedToLoad": "تعذّر التحميل.",
-  "viewDetails": "عرض التفاصيل"
+  "viewDetails": "عرض التفاصيل",
+  "searchChats": "ابحث في المحادثات...",
+  "createNewGroup": "إنشاء مجموعة جديدة",
+  "noChatsFound": "لم يتم العثور على محادثات",
+  "selectConversation": "اختر محادثة",
+  "chooseFromList": "اختر محادثة من القائمة لبدء المراسلة"
 }

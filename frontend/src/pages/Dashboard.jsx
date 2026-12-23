@@ -1531,7 +1531,7 @@ function Dashboard() {
             </div>
 
             {/* Right side of header: tenant metal tickers sit here before notif / language / user */}
-            <div className="flex items-center justify-end gap-2 flex-nowrap flex-shrink-0 min-w-0 overflow-visible">
+            <div className="flex items-center justify-end gap-2 flex-nowrap flex-1 min-w-0 overflow-visible">
               {showMetalTickers && (
                 <div className="hidden md:flex items-center shrink min-w-0 overflow-x-auto">
                   <TopbarMetalTickers />

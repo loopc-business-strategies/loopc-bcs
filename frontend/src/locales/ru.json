@@ -1019,5 +1019,10 @@
   "noUpcomingCashflow": "Нет предстоящих денежных позиций за период.",
   "signInToLoad": "Войдите, чтобы загрузить.",
   "failedToLoad": "Не удалось загрузить.",
-  "viewDetails": "Подробнее"
+  "viewDetails": "Подробнее",
+  "searchChats": "Поиск чатов...",
+  "createNewGroup": "Создать новую группу",
+  "noChatsFound": "Чаты не найдены",
+  "selectConversation": "Выберите беседу",
+  "chooseFromList": "Выберите чат из списка, чтобы начать переписку"
 }

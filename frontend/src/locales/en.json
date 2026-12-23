@@ -1019,5 +1019,10 @@
   "noUpcomingCashflow": "No upcoming cash items in this period.",
   "signInToLoad": "Sign in to load.",
   "failedToLoad": "Failed to load.",
-  "viewDetails": "View Details"
+  "viewDetails": "View Details",
+  "searchChats": "Search chats...",
+  "createNewGroup": "Create new group",
+  "noChatsFound": "No chats found",
+  "selectConversation": "Select a conversation",
+  "chooseFromList": "Choose a chat from the list to start messaging"
 }

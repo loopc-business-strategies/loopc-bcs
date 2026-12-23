@@ -411,8 +411,8 @@ export default function VoucherListPanel({
                         </span>
                       ) : null}
                     </td>
-                    <td style={{ padding: '0.55rem 0.75rem' }}>
-                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <td style={{ padding: '0.55rem 0.75rem', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'nowrap', alignItems: 'center' }}>
                         <button type="button" style={{ ...btn('secondary'), padding: '0.25rem 0.6rem', fontSize: '0.78rem' }} onClick={() => openVoucher(voucher)}>
                           {isReadOnly || periodLocked ? 'View' : 'Open'}
                         </button>

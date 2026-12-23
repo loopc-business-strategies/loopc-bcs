@@ -1019,5 +1019,10 @@
   "noUpcomingCashflow": "Bu davrda kelgusi pul pozitsiyalari yo‘q.",
   "signInToLoad": "Yuklash uchun tizimga kiring.",
   "failedToLoad": "Yuklab bo‘lmadi.",
-  "viewDetails": "Batafsil"
+  "viewDetails": "Batafsil",
+  "searchChats": "Chatlarni qidirish...",
+  "createNewGroup": "Yangi guruh yaratish",
+  "noChatsFound": "Chatlar topilmadi",
+  "selectConversation": "Suhbatni tanlang",
+  "chooseFromList": "Xabar almashishni boshlash uchun ro‘yxatdan chat tanlang"
 }
