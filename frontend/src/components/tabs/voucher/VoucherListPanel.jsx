@@ -174,7 +174,7 @@ export default function VoucherListPanel({
     virtualItems,
     paddingTop,
     paddingBottom,
-  } = useVirtualTableRows(sortedVouchers.length, { estimateSize: 52 })
+  } = useVirtualTableRows(sortedVouchers.length, { estimateSize: 52, threshold: Number.POSITIVE_INFINITY })
 
   const visibleIndexes = virtEnabled
     ? virtualItems.map((v) => v.index)
