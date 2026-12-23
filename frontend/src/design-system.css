@@ -1196,6 +1196,7 @@ button.tab.on,
 /* ─── Buttons ────────────────────────────────────────── */
 .btn {
   display: inline-flex; align-items: center; gap: 7px;
+  width: auto;
   padding: 9px 18px; border-radius: var(--radius-md);
   font-size: 13px; font-weight: 700; font-family: var(--font);
   cursor: pointer; border: none; transition: var(--transition); white-space: nowrap;

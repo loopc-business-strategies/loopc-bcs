@@ -364,10 +364,10 @@ export default function VoucherListPanel({
                 const periodLocked = Boolean(isEntryLocked(voucher))
                 return (
                   <tr key={voucher._id} style={{ background: index % 2 === 0 ? S.white : S.bg, borderBottom: `1px solid ${S.border}` }}>
-                    <td style={{ padding: '0.55rem 0.75rem', fontWeight: '700', color: S.green }}>{displayVoucherDocNo(voucher)}</td>
-                    <td style={{ padding: '0.55rem 0.75rem' }}>{meta.docDate ? String(meta.docDate).slice(0, 10) : (voucher.date ? voucher.date.slice(0, 10) : '-')}</td>
+                    <td style={{ padding: '0.55rem 0.75rem', fontWeight: '700', color: S.green, whiteSpace: 'nowrap' }}>{displayVoucherDocNo(voucher)}</td>
+                    <td style={{ padding: '0.55rem 0.75rem', whiteSpace: 'nowrap' }}>{meta.docDate ? String(meta.docDate).slice(0, 10) : (voucher.date ? voucher.date.slice(0, 10) : '-')}</td>
                     {!isSimpleMetalVoucher && (
-                      <td style={{ padding: '0.55rem 0.75rem' }}>{meta.valueDate ? String(meta.valueDate).slice(0, 10) : (voucher.date ? voucher.date.slice(0, 10) : '-')}</td>
+                      <td style={{ padding: '0.55rem 0.75rem', whiteSpace: 'nowrap' }}>{meta.valueDate ? String(meta.valueDate).slice(0, 10) : (voucher.date ? voucher.date.slice(0, 10) : '-')}</td>
                     )}
                     <td style={{ padding: '0.55rem 0.75rem' }}>{meta.partyCode || '-'}</td>
                     <td style={{ padding: '0.55rem 0.75rem', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

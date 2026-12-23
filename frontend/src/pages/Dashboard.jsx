@@ -1893,7 +1893,7 @@ function Dashboard() {
 
         {/* Page content — 1.5rem inset matches ERP module padding; chat stays full-bleed inside scroll area */}
         <main
-          className={`flex-1 flex flex-col min-h-0 ${activeTab === 'chat' ? 'overflow-hidden' : 'overflow-y-auto'}`}
+          className={`flex-1 flex flex-col min-h-0 ${activeTab === 'chat' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}
           style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}
         >
           {visitedKeepAliveTabs.has('overview') && (
