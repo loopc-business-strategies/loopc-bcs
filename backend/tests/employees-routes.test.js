@@ -16,7 +16,7 @@ const AuditLog = require('../models/AuditLog')
 let mongo
 let app
 
-const TEST_TENANT = 'loopc'
+const TEST_TENANT = 'mg'
 const tokenFor = (user) => jwt.sign({ id: user._id.toString(), company: TEST_TENANT }, process.env.JWT_SECRET)
 
 const createUser = async (overrides = {}) => {

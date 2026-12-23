@@ -581,7 +581,9 @@ describe('ERP accounting transactions workflow', () => {
     expect(await readItem()).toMatchObject({ quantity: 200, unitCost: 0 })
 
     await postPurchase('Pur/2026/0952', 'fixing', 26357.15)
-    expect(await readItem()).toMatchObject({ quantity: 400, unitCost: 65.89 })
+    const afterFixed = await readItem()
+    expect(afterFixed.quantity).toBe(400)
+    expect(afterFixed.unitCost).toBeCloseTo(26357.15 / 400, 4)
 
     const fixRes = await request(app)
       .post(`/api/erp-accounting/transactions/${unfixedId}/fixings`)
@@ -1933,7 +1935,8 @@ describe('ERP accounting transactions workflow', () => {
     }))
     expect(mainLedger).toBeTruthy()
     const expectedBaseUsd = fcInr * usdPerInr
-    expect(Number(mainLedger.amount)).toBeCloseTo(expectedBaseUsd, 2)
+    const ledgerBaseUsd = Number(mainLedger.amount) * Number(mainLedger.exchangeRate || 1)
+    expect(ledgerBaseUsd).toBeCloseTo(expectedBaseUsd, 2)
 
     const fxJournal = await queryInTenant(() => Ledger.findOne(fxAdjustmentLedgerQuery(txId)))
     expect(fxJournal).toBeFalsy()

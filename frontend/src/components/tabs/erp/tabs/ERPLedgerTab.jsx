@@ -184,9 +184,9 @@ export default function ERPLedgerTab({
   useEffect(() => {
     if (activeTab !== 'ledger' || showLedgerForm) return
     let pending = ''
-    try { pending = sessionStorage.getItem('erp_quick_jv_open') || '' } catch {}
+    try { pending = sessionStorage.getItem('erp_quick_jv_open') || '' } catch { /* ignore storage errors */ }
     if (!pending) return
-    try { sessionStorage.removeItem('erp_quick_jv_open') } catch {}
+    try { sessionStorage.removeItem('erp_quick_jv_open') } catch { /* ignore storage errors */ }
     if (typeof openJvModal === 'function') {
       void openJvModal('journal')
     }

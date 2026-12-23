@@ -22,7 +22,7 @@ const { HR_UNLOCK_MS } = require('../services/hr/hrUnlockService')
 let mongo
 let app
 
-const TEST_TENANT = 'loopc'
+const TEST_TENANT = 'mg'
 const HR_USER = 'hr-auth-test'
 const HR_PASS = 'HrAuthPass!234'
 const tokenFor = (user) => jwt.sign({ id: user._id.toString(), company: TEST_TENANT }, process.env.JWT_SECRET)
