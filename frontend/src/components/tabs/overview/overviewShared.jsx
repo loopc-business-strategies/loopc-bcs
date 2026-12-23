@@ -121,7 +121,18 @@ export function FilterChip({ active, onClick, children }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 h-8 px-3 text-xs font-medium rounded-lg border transition-colors ${active ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+      style={{
+        padding: '0 12px',
+        height: 32,
+        borderRadius: 8,
+        border: active ? '1px solid #111827' : '1px solid #D1D5DB',
+        backgroundColor: active ? '#111827' : '#FFFFFF',
+        color: active ? '#FFFFFF' : '#374151',
+        fontSize: 12,
+        fontWeight: 500,
+        lineHeight: 1,
+      }}
+      className="inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors"
     >
       {children}
     </button>
@@ -157,7 +168,10 @@ export function KpiCard({ title, value, hint, onClick, href, loading }) {
 
 export function Section({ title, action, children, className = '' }) {
   return (
-    <section className={`bg-white border border-gray-200 rounded-lg p-5 ${className}`}>
+    <section
+      style={{ padding: '18px 20px' }}
+      className={`bg-white border border-gray-200 rounded-xl ${className}`}
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
         <h2 className="text-[15px] font-semibold tracking-tight text-gray-900 shrink-0 whitespace-nowrap">{title}</h2>
         {action ? <div className="w-full sm:w-auto flex flex-wrap items-center justify-start sm:justify-end gap-2">{action}</div> : null}
