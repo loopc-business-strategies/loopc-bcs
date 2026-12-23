@@ -4,8 +4,12 @@ import { isPrimaryNavClick } from '../../../utils/dashboardNavigation'
 export default function OverviewKpis({ cards, loading, buildTabHref, onNavigate }) {
   if (!cards.length && !loading) return null
 
+  const colsClass = cards.length >= 5
+    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className={`grid ${colsClass} gap-3`}>
       {cards.map((card) => (
         <KpiCard
           key={card.id}

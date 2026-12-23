@@ -8,10 +8,10 @@ export default function QuickActions({ onAction, onOpenCommandBar, isReadOnly })
   return (
     <section
       aria-label="Quick Actions"
-      className="bg-white border border-gray-200 rounded-lg px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+      className="bg-white border border-gray-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mr-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mr-1 whitespace-nowrap shrink-0">
           Quick Actions
         </h2>
         {items.map((item) => (
@@ -19,7 +19,7 @@ export default function QuickActions({ onAction, onOpenCommandBar, isReadOnly })
             key={item.id}
             type="button"
             onClick={() => onAction(item.action)}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 text-xs font-medium text-gray-800 transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 text-xs font-medium text-gray-800 whitespace-nowrap shrink-0 transition-colors"
           >
             <kbd className="text-[10px] font-mono px-1 py-0.2 rounded border border-gray-300 bg-white text-gray-600">
               {item.key}
