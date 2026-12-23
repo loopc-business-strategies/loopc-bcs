@@ -36,7 +36,6 @@ function createVoucherInventoryImpactService({
   StockMovement,
   Ledger,
   toQty,
-  toMoney,
   BASE_CURRENCY_CODE,
 }) {
   const resolveVoucherInventoryLineQuantity = (line = {}) => {

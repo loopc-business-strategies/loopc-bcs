@@ -971,7 +971,7 @@ function createAlloyMixService({
     mixCode = '',
     lossDepartment = '',
     stepLoss = 0,
-    stockDate = new Date(),
+    stockDate: _stockDate = new Date(),
   }) {
     if (!InventoryItem || !StockMovement) return null
     const lossGross = toQty(stepLoss)

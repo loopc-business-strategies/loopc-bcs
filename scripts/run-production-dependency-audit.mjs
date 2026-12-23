@@ -26,8 +26,20 @@ const workspaces = [
  * micromatch (bundler tooling). Latest npm is 3.0.3 (still flagged). Allowlist until > 3.0.3.
  * GHSA-mrhx-c7xc-m3w5: zod memory exhaustion — mobile only, via @expo/cli (zod@3). Expo SDK 56
  * has not published a zod@4 consumer; allowlist until Expo upgrades (major zod bump is unsafe).
+ * GHSA-42h4-gpjh-8xhf / GHSA-qx47-vpjg-465w / GHSA-f3vc-4w2g-4762 / GHSA-5pwf-qwq7-cwxj /
+ * GHSA-pvqx-4ghw-x6gp / GHSA-67qx-9g9r-35qr: domutils (deep-nesting DoS) — mobile only, via
+ * react-native-svg → css-select@5 (developer-authored SVG CSS, no untrusted HTML parsed at
+ * runtime). domutils@4 is not a drop-in fix: css-select@5 calls adapter.isTag which domutils@4
+ * removed, so it is kept allowlisted until react-native-svg moves to css-select >= 6 with a matching
+ * domhandler tree. plist GHSA-rwwr-mcmf-whxp is fixed via overrides (plist ^5.1.3).
  */
 const ALLOWLISTED_ADVISORY_IDS = new Set([
+  'GHSA-42h4-gpjh-8xhf',
+  'GHSA-qx47-vpjg-465w',
+  'GHSA-f3vc-4w2g-4762',
+  'GHSA-5pwf-qwq7-cwxj',
+  'GHSA-pvqx-4ghw-x6gp',
+  'GHSA-67qx-9g9r-35qr',
   'GHSA-qwww-vcr4-c8h2',
   'GHSA-w3rx-r6r6-pgpr',
   'GHSA-5p2g-fcmc-qvqq',

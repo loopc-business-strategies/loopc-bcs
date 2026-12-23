@@ -61,7 +61,7 @@ function resolveFixingRateQuantity(pureWeight, rateType) {
   return grams / OZ_TO_GRAM
 }
 
-function computeVoucherFixingAmount({ pureWeight, rate, rateType, currency }) {
+function computeVoucherFixingAmount({ pureWeight, rate, rateType }) {
   const value = resolveFixingRateQuantity(pureWeight, rateType) * Number(rate || 0)
   return postingMoney(value)
 }

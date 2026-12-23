@@ -213,9 +213,6 @@ export function useVoucherLineForm({
     let nextAmountFC = rawAmountFC
     let nextAmountLC = rawAmountLC
 
-    const fcCur = String(next.currCode || header.currCode || baseCurrencyCode).trim().toUpperCase() || baseCurrencyCode
-    const lcCur = String(baseCurrencyCode || 'USD').trim().toUpperCase() || 'USD'
-
     if ((source === 'amountFC' || source === 'rate') && parsedAmountFC !== null) {
       const computedLC = rate > 0 ? parsedAmountFC / rate : 0
       nextAmountLC = Number.isFinite(computedLC) ? String(postingMoney(computedLC)) : nextAmountLC

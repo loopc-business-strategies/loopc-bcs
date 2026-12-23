@@ -137,7 +137,7 @@ describe('Authorization guards', () => {
     const res = await request(app)
       .post('/api/hr/employees')
       .set('Authorization', `Bearer ${tokenFor(user)}`)
-      .send({ name: 'Alice', idNumber: 'ID-1', employeeCode: 'EMP-1', department: 'hr' })
+      .send({ name: 'Alice', idNumber: 'ID-1', employeeCode: 'LOOPC/EMP/0001', department: 'hr' })
 
     expect(res.status).toBe(403)
   })
@@ -151,7 +151,7 @@ describe('Authorization guards', () => {
       .send({
         name: 'Bob',
         idNumber: 'ID-2',
-        employeeCode: 'EMP-2',
+        employeeCode: 'LOOPC/EMP/0002',
         department: 'hr',
       })
 

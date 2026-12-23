@@ -55,6 +55,7 @@ beforeAll(async () => {
   const mongoUri = mongo.getUri()
   process.env.MONGO_URI = mongoUri
   process.env.MONGO_URI_LOOPC = mongoUri
+  process.env.MONGO_URI_MG = mongoUri
   await mongoose.connect(mongoUri)
   const TenantEmployee = await Employee.getTenantModel(TEST_TENANT)
   await TenantEmployee.syncIndexes()

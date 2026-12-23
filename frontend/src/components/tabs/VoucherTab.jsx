@@ -692,17 +692,17 @@ export default function VoucherTab({
 
   useEffect(() => {
     let pending = ''
-    try { pending = sessionStorage.getItem('erp_quick_voucher_open') || '' } catch {}
+    try { pending = sessionStorage.getItem('erp_quick_voucher_open') || '' } catch { /* ignore storage errors */ }
     if (!pending) return
     if (!enabledVoucherTypes.includes(pending)) {
-      try { sessionStorage.removeItem('erp_quick_voucher_open') } catch {}
+      try { sessionStorage.removeItem('erp_quick_voucher_open') } catch { /* ignore storage errors */ }
       return
     }
     if (voucherType !== pending) {
       setVoucherType(pending)
       return
     }
-    try { sessionStorage.removeItem('erp_quick_voucher_open') } catch {}
+    try { sessionStorage.removeItem('erp_quick_voucher_open') } catch { /* ignore storage errors */ }
     if (!mutateReadOnly) {
       openCreate()
     }

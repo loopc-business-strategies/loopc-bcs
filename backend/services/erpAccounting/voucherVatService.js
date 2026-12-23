@@ -17,7 +17,6 @@ function createVoucherVatService({
   AccountMapping,
   Ledger,
   BASE_CURRENCY_CODE,
-  toMoney,
 }) {
   const resolveVoucherLineVatAmount = (line = {}) => {
     const vatAmountLC = Number(line.vatAmountLC || 0)

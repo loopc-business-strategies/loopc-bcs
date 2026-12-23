@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import projectsAPI from '../../api/projects'
@@ -78,10 +78,9 @@ function OverviewTab({
   const [editingTaskId, setEditingTaskId] = useState('')
   const [taskForm, setTaskForm] = useState(DEFAULT_TASK_FORM)
   const [toast, setToast] = useState('')
-  const [notificationFilter, setNotificationFilter] = useState('all')
   const [latestMessages, setLatestMessages] = useState([])
-  const [messagesError, setMessagesError] = useState(false)
-  const [loadingMessages, setLoadingMessages] = useState(true)
+  const [, setMessagesError] = useState(false)
+  const [, setLoadingMessages] = useState(true)
   const [attendanceSummaryApi, setAttendanceSummaryApi] = useState(null)
   const [myAttendance, setMyAttendance] = useState(null)
   const [leaveRequests, setLeaveRequests] = useState([])
@@ -389,30 +388,6 @@ function OverviewTab({
     return cards.slice(0, 6)
   }, [taskStats, liveAlerts.length, attendanceSummaryApi])
 
-  const notificationRows = useMemo(() => {
-    const taskNotifications = scopedTasks
-      .filter((t) => t.createdAt || t.updatedAt)
-      .slice(0, 6)
-      .map((t) => ({
-        id: `nt-${t._id}`,
-        type: 'task',
-        title: t.title,
-        text: `${t.assignedTo || 'Team'} · ${statusLabel(t.status)} · ${t.priority || 'medium'} priority`,
-        time: fmtDateTime(t.updatedAt || t.createdAt),
-        task: t,
-      }))
-    const messageNotifications = latestMessages.map((m) => ({
-      id: `nm-${m.id}`,
-      type: 'message',
-      title: `${m.sender} in ${m.room}`,
-      text: m.text,
-      time: m.ago,
-    }))
-    return [...taskNotifications, ...messageNotifications]
-      .filter((item) => (notificationFilter === 'all' ? true : item.type === notificationFilter))
-      .slice(0, 8)
-  }, [latestMessages, notificationFilter, scopedTasks])
-
   const latestFeed = useMemo(() => (
     scopedTasks
       .filter((t) => t.updatedAt)
@@ -513,28 +488,31 @@ function OverviewTab({
     }
   }
 
+  const openTaskComposerRef = useRef(null)
+  openTaskComposerRef.current = openTaskComposer
+
   const onQuickAction = useCallback((name) => {
     const lower = String(name || '').toLowerCase()
-    if (lower.includes('task')) { openTaskComposer(); return }
+    if (lower.includes('task')) { openTaskComposerRef.current(); return }
     if (lower.includes('employee')) { onNavigate?.('hr'); return }
     if (lower.includes('invoice') || lower.includes('expense')) { onNavigate?.('finance'); return }
     if (lower.includes('new jv') || lower === 'jv') {
-      try { sessionStorage.setItem('erp_quick_jv_open', '1') } catch {}
+      try { sessionStorage.setItem('erp_quick_jv_open', '1') } catch { /* ignore storage errors */ }
       onNavigate?.('erp', { erpSub: 'ledger' })
       return
     }
     if (lower.includes('payment')) {
-      try { sessionStorage.setItem('erp_quick_voucher_open', 'payment') } catch {}
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'payment') } catch { /* ignore storage errors */ }
       onNavigate?.('erp', { erpSub: 'vouchers' })
       return
     }
     if (lower.includes('receipt')) {
-      try { sessionStorage.setItem('erp_quick_voucher_open', 'receipt') } catch {}
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'receipt') } catch { /* ignore storage errors */ }
       onNavigate?.('erp', { erpSub: 'vouchers' })
       return
     }
     if (lower.includes('metal sale')) {
-      try { sessionStorage.setItem('erp_quick_voucher_open', 'sale') } catch {}
+      try { sessionStorage.setItem('erp_quick_voucher_open', 'sale') } catch { /* ignore storage errors */ }
       onNavigate?.('erp', { erpSub: 'vouchers' })
       return
     }
