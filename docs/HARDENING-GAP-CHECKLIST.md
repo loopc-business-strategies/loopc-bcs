@@ -1,4 +1,4 @@
-# Ops Dashboard — Hardening Gap Checklist
+# LoopC BCS — Hardening Gap Checklist
 
 Living checklist from the Production Hardening Master Plan audit.
 Update status as phases complete. **Additive migrations only. No AI. Preserve existing data.**

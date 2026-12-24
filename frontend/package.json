@@ -1,5 +1,5 @@
 {
-  "name": "ops-dashboard-frontend",
+  "name": "loopc-bcs-frontend",
   "version": "1.0.0",
   "packageManager": "npm@10.8.2",
   "private": true,

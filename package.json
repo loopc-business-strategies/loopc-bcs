@@ -1,5 +1,5 @@
 {
-  "name": "ops-dashboard-workspace",
+  "name": "loopc-bcs-workspace",
   "packageManager": "npm@10.8.2",
   "private": true,
   "engines": {
