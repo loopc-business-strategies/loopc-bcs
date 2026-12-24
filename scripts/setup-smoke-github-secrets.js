@@ -48,7 +48,7 @@ if (!skipBackendDotenv) {
 }
 
 const TENANTS = ['mg', 'cg', 'loopc', 'vb']
-const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/ops-dashboard'
+const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/loopc-bcs'
 const SECRET_PREFIX = isStaging ? 'STAGING_SMOKE_' : 'SMOKE_'
 const DEFAULT_USER_NAME = isStaging ? 'ops-staging-smoke-probe' : 'ops-smoke-probe'
 const DEFAULT_API_BASE = isStaging

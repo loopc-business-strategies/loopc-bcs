@@ -29,7 +29,7 @@ const rootDir = path.resolve(__dirname, '..')
 const backendDir = path.join(rootDir, 'backend')
 const envPath = path.join(backendDir, '.env')
 const generatedPath = path.join(backendDir, '.env.backup.generated.local')
-const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/ops-dashboard'
+const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/loopc-bcs'
 const DEFAULT_BUCKET = 'ops-dashboard-mongo-backups'
 
 const require = createRequire(import.meta.url)

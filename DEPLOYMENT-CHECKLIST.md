@@ -129,7 +129,7 @@ If **Root Directory** is set to **`frontend`**, `frontend/dist` in `vercel.json`
 
 - [ ] **Vercel → Project → Settings → General → Root Directory:** **empty** (repository root) — clear any **Install / Build / Output Directory** overrides so [`vercel.json`](vercel.json) is used
 - [ ] **Production Git branch:** `main` (see [docs/DEPLOY.md](docs/DEPLOY.md))
-- [ ] **Git:** GitHub repo `loopc-business-strategies/ops-dashboard` connected so pushes deploy without the CLI
+- [ ] **Git:** GitHub repo `loopc-business-strategies/loopc-bcs` connected so pushes deploy without the CLI
 
 ### 3.1 Connect GitHub Repository
 1. Log into [vercel.com](https://vercel.com)

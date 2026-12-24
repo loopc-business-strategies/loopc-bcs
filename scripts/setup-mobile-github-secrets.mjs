@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
-const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/ops-dashboard'
+const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/loopc-bcs'
 
 const TEXT_SECRETS = [
   'APPLE_TEAM_ID',

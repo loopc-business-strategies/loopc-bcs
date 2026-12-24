@@ -22,7 +22,7 @@ const rootDir = path.resolve(__dirname, '..')
 const backendDir = path.join(rootDir, 'backend')
 const generatedPath = path.join(backendDir, '.env.staging.generated.local')
 const stagingLocalPath = path.join(backendDir, '.env.staging.local')
-const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/ops-dashboard'
+const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/loopc-bcs'
 const DEFAULT_STAGING_API = 'https://ops-dashboard-staging-e6c6.up.railway.app'
 
 const args = new Set(process.argv.slice(2))

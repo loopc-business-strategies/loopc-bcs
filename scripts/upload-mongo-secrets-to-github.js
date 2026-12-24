@@ -11,7 +11,7 @@ const { spawnSync } = require('node:child_process')
 
 const rootDir = path.resolve(__dirname, '..')
 const envPath = path.join(rootDir, 'backend', '.env')
-const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/ops-dashboard'
+const REPO = process.env.GITHUB_REPOSITORY || 'loopc-business-strategies/loopc-bcs'
 
 function parseEnvFile(filePath) {
   const values = {}
