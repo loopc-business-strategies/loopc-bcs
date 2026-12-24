@@ -882,16 +882,24 @@ router.delete('/ledger/:id', protect, validateParams(idParamSchema), async (req,
     })
     const refType = String(entry.referenceType || '').toLowerCase()
     const isManualJv = refType === 'journal' || refType === 'bank_jv'
+    let isOrphanedReversal = false
+    if (refType === 'reversal') {
+      const origId = entry.referenceId || String(entry.description || '').match(/REVERSAL of Entry\s+([a-f0-9]{24})/i)?.[1]
+      const orig = origId ? await TenantLedger.findById(origId).select('_id isDeleted').lean() : null
+      isOrphanedReversal = !orig || orig.isDeleted === true
+    }
 
-    if (isManualJv) {
+    if (isManualJv || isOrphanedReversal) {
       entry.isDeleted = true
       entry.deletedAt = new Date()
       entry.updatedBy = req.user._id
       await entry.save()
-      await TenantLedger.updateMany(
-        { referenceType: 'reversal', referenceId: entry._id, isDeleted: { $ne: true } },
-        { $set: { isDeleted: true, deletedAt: new Date(), updatedBy: req.user._id } },
-      )
+      if (isManualJv) {
+        await TenantLedger.updateMany(
+          { referenceType: 'reversal', referenceId: entry._id, isDeleted: { $ne: true } },
+          { $set: { isDeleted: true, deletedAt: new Date(), updatedBy: req.user._id } },
+        )
+      }
       const tenantKey = String(resolveRequestTenantKey(req) || 'default')
       emitRealtime(req, (realtimeServer) => {
         if (typeof realtimeServer.broadcastLedgerUpdate === 'function') {
@@ -903,7 +911,7 @@ router.delete('/ledger/:id', protect, validateParams(idParamSchema), async (req,
         }
       })
       invalidateErpReadCaches(tenantKey)
-      return res.json({ success: true, message: 'Journal voucher line removed' })
+      return res.json({ success: true, message: isOrphanedReversal ? 'Orphaned reversal removed' : 'Journal voucher line removed' })
     }
 
     // Other types: create reversal entry instead of hard delete (for audit trail)
