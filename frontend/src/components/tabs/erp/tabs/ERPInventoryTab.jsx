@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import erpInventoryApi from '../../../../api/erp-accounting/inventory'
+import { inventoryApi } from '../../../../api/erp-accounting/inventory'
 import StockTypeLivePrice from '../../../StockTypeLivePrice'
 import { resolveLiveMetalKey, resolveLiveInventoryUnitCost } from '../../../../utils/liveMetalRates'
 import { useVirtualTableRows } from '../../../../hooks/useVirtualTableRows'
@@ -1576,7 +1576,7 @@ export default function ERPInventoryTab({
               }
               setAdjustSaving(true)
               try {
-                await erpInventoryApi.adjustInventoryStock(_token, {
+                await inventoryApi.adjustInventoryStock(_token, {
                   itemId: selectedItem._id || selectedItem.id,
                   targetQuantity: parsedTarget,
                   reason: adjustReason.trim() || undefined,
