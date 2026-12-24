@@ -24,10 +24,6 @@ const {
   assertAndConsumeVaultLotsForStockOut,
   allowNegativeVaultStock,
 } = require('./voucherProductionStockBridge')
-const {
-  resolveVoucherMetalCode,
-  ensureMetalFixingPlAccount,
-} = require('./metalFixingPlAccounts')
 
 function createVoucherInventoryImpactService({
   ensureAccountByCode,
