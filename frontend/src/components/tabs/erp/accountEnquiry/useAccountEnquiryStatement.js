@@ -336,7 +336,6 @@ export function prepareStatementEntriesForExport({
     if (statementMetalCommodityEnabled && statementFilters?.metalCommodity) {
       const metalCode = resolveStatementMetalCode(entry)
       const isMetalRow = isMetalStatementEntry(entry)
-        || Boolean(String(entry?.metalCode || '').trim())
         || (metalCode !== '-' && Number(entry?.metalSignedWeight || 0) !== 0)
       if (isMetalRow && !matchesStatementMetal(entry, statementFilters.metalCommodity)) return false
     }
@@ -738,7 +737,6 @@ export function useAccountEnquiryStatement({
       // Keep cash / non-metal rows; only restrict metal trade / weight lines to the selected metal.
       const metalCode = resolveStatementMetalCode(entry)
       const isMetalRow = isMetalStatementEntry(entry)
-        || Boolean(String(entry?.metalCode || '').trim())
         || (metalCode !== '-' && Number(entry?.metalSignedWeight || 0) !== 0)
       if (isMetalRow && !matchesStatementMetal(entry, statementFilters.metalCommodity)) return false
     }
