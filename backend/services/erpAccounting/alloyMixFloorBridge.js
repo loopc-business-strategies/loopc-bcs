@@ -3343,7 +3343,7 @@ async function transferVaultMixToFinishedJewelry({
     targetItem.lastRestockedAt = now
     if (transferValue > 0 && tgtAfter > 0) {
       const prevVal = Number(targetItem.unitCost || 0) * tgtBefore
-      targetItem.unitCost = Number(((prevVal + transferValue) / tgtAfter).toFixed(4))
+      targetItem.unitCost = Number(((prevVal + transferValue) / tgtAfter).toFixed(6))
     }
     targetItem.updatedBy = actorId
     await targetItem.save(writeOpts(session))

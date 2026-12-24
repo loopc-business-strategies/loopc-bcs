@@ -582,7 +582,7 @@ function createAlloyMixService({
       finished.lastRestockedAt = stockDate
       finished.updatedBy = user._id
       if (nextOut > 0) {
-        finished.unitCost = toMoney((currentValue + incomingValue) / nextOut)
+        finished.unitCost = Number(((currentValue + incomingValue) / nextOut).toFixed(6))
       }
       await finished.save(writeOpts(session))
 
@@ -818,7 +818,7 @@ function createAlloyMixService({
             : Number(receive.valueDelta || 0)
           const currentValue = onHand * Number(finished.unitCost || 0)
           finished.unitCost = nextQty > 0
-            ? toMoney(Math.max(0, (currentValue - removeValue) / nextQty))
+            ? Number(Math.max(0, (currentValue - removeValue) / nextQty).toFixed(6))
             : 0
           finished.updatedBy = user._id
           await finished.save(writeOpts(session))

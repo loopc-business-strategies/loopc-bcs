@@ -81,7 +81,7 @@ async function reverseMetalVoucherStockForVoid({ tx, user, StockMovement, Invent
         const beforeValue = beforeQty * Number(item.unitCost || 0)
         const nextValue = Math.max(0, beforeValue - valueDelta)
         item.quantity = nextQty
-        item.unitCost = nextQty > 0 ? toMoney(nextValue / nextQty) : 0
+        item.unitCost = nextQty > 0 ? Number((nextValue / nextQty).toFixed(6)) : 0
       } else {
         item.quantity = nextQty
       }

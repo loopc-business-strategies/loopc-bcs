@@ -25,6 +25,8 @@ const {
   allowNegativeVaultStock,
 } = require('./voucherProductionStockBridge')
 
+const toUnitCost = (n) => Number(Number(n || 0).toFixed(6))
+
 function createVoucherInventoryImpactService({
   ensureAccountByCode,
   InventoryItem,
@@ -234,14 +236,14 @@ function createVoucherInventoryImpactService({
     item.lastRestockedAt = tx.date || new Date()
     item.updatedBy = user._id
     if (isPartyTransfer) {
-      item.unitCost = nextQty > 0 ? postingMoney(currentValue / nextQty) : 0
+      item.unitCost = nextQty > 0 ? toUnitCost(currentValue / nextQty) : 0
     } else if (isUnfixedPurchase) {
-      item.unitCost = nextQty > 0 ? postingMoney(Math.max(currentValue + incomingValue, 0) / nextQty) : 0
+      item.unitCost = nextQty > 0 ? toUnitCost(Math.max(currentValue + incomingValue, 0) / nextQty) : 0
     } else if (incomingValue > 0 && nextQty > 0) {
-      item.unitCost = postingMoney((currentValue + incomingValue) / nextQty)
+      item.unitCost = toUnitCost((currentValue + incomingValue) / nextQty)
     } else if (isProductTransfer && nextQty > 0) {
       // Zero-cost transfer still dilutes average cost
-      item.unitCost = postingMoney(currentValue / nextQty)
+      item.unitCost = toUnitCost(currentValue / nextQty)
     }
     await item.save(writeOpts(session))
 
@@ -441,7 +443,7 @@ function createVoucherInventoryImpactService({
     for (const { item, share } of byItem.values()) {
       const qty = Number(item.quantity || 0)
       if (!(qty > 0)) continue
-      item.unitCost = postingMoney(Math.max(qty * Number(item.unitCost || 0) + share, 0) / qty)
+      item.unitCost = toUnitCost(Math.max(qty * Number(item.unitCost || 0) + share, 0) / qty)
       await item.save(writeOpts(session))
     }
   }
