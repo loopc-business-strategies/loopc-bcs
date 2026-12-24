@@ -3,7 +3,6 @@ const DISABLED_VOUCHER_TYPES_BY_TENANT = {
   mg: [],
   cg: [],
   vb: [],
-  loopc: ['purchase', 'sale', 'metal_receipt', 'metal_payment', 'metal_transfer'],
 }
 
 /** Types enabled only on LoopC (allowlist). Takes precedence over denylist. */
