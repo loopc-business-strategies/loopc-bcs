@@ -885,8 +885,8 @@ router.delete('/ledger/:id', protect, validateParams(idParamSchema), async (req,
     let isOrphanedReversal = false
     if (refType === 'reversal') {
       const origId = entry.referenceId || String(entry.description || '').match(/REVERSAL of Entry\s+([a-f0-9]{24})/i)?.[1]
-      const orig = origId ? await TenantLedger.findById(origId).select('_id isDeleted').lean() : null
-      isOrphanedReversal = !orig || orig.isDeleted === true
+      const orig = origId ? await TenantLedger.findById(origId).select('_id isDeleted referenceType').lean() : null
+      isOrphanedReversal = !orig || orig.isDeleted === true || String(orig.referenceType || '').toLowerCase() === 'reversal'
     }
 
     if (isManualJv || isOrphanedReversal) {
