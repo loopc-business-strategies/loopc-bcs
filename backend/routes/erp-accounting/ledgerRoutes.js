@@ -945,6 +945,40 @@ router.delete('/ledger/:id', protect, validateParams(idParamSchema), async (req,
   }
 })
 
+router.post('/ledger/:id/restore', protect, validateParams(idParamSchema), async (req, res) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Only super admin can restore ledger entries' })
+    }
+    const TenantLedger = await Ledger.getTenantModel(req.tenant)
+    const entry = await TenantLedger.findById(req.params.id)
+    if (!entry) return res.status(404).json({ success: false, message: 'Ledger entry not found' })
+    if (entry.isDeleted !== true) return res.status(400).json({ success: false, message: 'Entry is not deleted' })
+    const refType = String(entry.referenceType || '').toLowerCase()
+    if (refType !== 'journal' && refType !== 'bank_jv') {
+      return res.status(400).json({ success: false, message: 'Only journal / bank JV lines can be restored' })
+    }
+    await assertPeriod({ tenant: req.tenant, existingDate: entry.date, date: entry.date, createdAt: entry.createdAt })
+    entry.isDeleted = false
+    entry.deletedAt = null
+    entry.updatedBy = req.user._id
+    await entry.save()
+    const tenantKey = String(resolveRequestTenantKey(req) || 'default')
+    invalidateErpReadCaches(tenantKey)
+    await auditLog(req, {
+      resource: 'LedgerEntry',
+      resourceId: String(entry._id),
+      action: 'restore',
+      module: 'journal',
+      documentNo: String(entry.description || '').split(' — ')[0] || String(entry._id),
+      changes: { referenceType: entry.referenceType, amount: entry.amount, currency: entry.currency },
+    })
+    res.json({ success: true, message: 'Ledger entry restored', entry })
+  } catch (err) {
+    respondRouteError(res, err, { tag: 'erp-accounting/ledgerRoutes' })
+  }
+})
+
 router.delete('/ledger/:id/permanent', protect, validateParams(idParamSchema), requireDestructiveAdminGuard('ledger/permanent-delete'), async (req, res) => {
   try {
     if (!canCreateTransaction(req.user)) return res.status(403).json({ success: false, message: 'Forbidden' })
