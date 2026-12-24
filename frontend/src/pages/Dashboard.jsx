@@ -877,7 +877,7 @@ function Dashboard() {
     })
   }, [tenantForHref, includeCompany])
 
-  const showMetalTickers = TENANT_KEYS.includes(branding.key)
+  const showMetalTickers = TENANT_KEYS.includes(branding.key) && branding?.featureFlags?.metalModules !== false
   const metalRatesEnabled = Boolean(token && showMetalTickers)
   const navItems = useMemo(
     () => getNavItems(perms, t, chatUnread, branding),

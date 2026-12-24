@@ -26,12 +26,14 @@
       "key": "loopc",
       "displayName": "LoopC",
       "companyName": "Loop C Strategies",
+      "industry": "software",
+      "metalModules": false,
       "tagline": "Business Control System",
       "portalHost": "loopc.loopcstrategies.com",
       "envVar": "MONGO_URI_LOOPC",
       "brandPrimary": "#2563EB",
       "sharedInboxEmail": "business@loopcstrategies.com",
-      "enabledTabs": ["overview", "chat", "master-settings", "admin", "hr", "compliance", "production-new", "finance", "sales", "operations", "training", "erp", "procurement-plus"]
+      "enabledTabs": ["overview", "chat", "master-settings", "admin", "hr", "compliance", "finance", "sales", "operations", "training", "erp", "procurement-plus"]
     },
     "vb": {
       "key": "vb",

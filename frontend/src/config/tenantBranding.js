@@ -417,6 +417,7 @@ const tenantBranding = {
     ...defaultBranding,
     key: 'loopc',
     displayName: 'LoopC',
+    industry: 'software',
     logoText: 'LC',
     logoImage: '/logos/loopc-logo.svg',
     logoUrl: '/logos/loopc-logo.svg',
@@ -425,6 +426,8 @@ const tenantBranding = {
     address: '',
     phone: '',
     trn: '',
+    enabledTabs: ['overview', 'chat', 'master-settings', 'admin', 'hr', 'compliance', 'finance', 'sales', 'operations', 'training', 'erp', 'procurement-plus'],
+    enabledErpSubTabs: ['dashboard', 'accounts', 'mappings', 'settings', 'currencies', 'enquiry', 'customers', 'ledger', 'period-closing', 'transactions', 'reports', 'activity-log', 'vendors', 'vouchers'],
     featureFlags: {
       procurementPlus: true,
       reportPdfDownload: true,
@@ -437,6 +440,8 @@ const tenantBranding = {
       accountingPeriodClosing: true,
       voucher24HourLock: true,
       structuredPayroll: true,
+      metalModules: false,
+      disabledVoucherTypes: ['purchase', 'sale', 'metal_receipt', 'metal_payment', 'metal_transfer'],
     },
   },
   vb: {
