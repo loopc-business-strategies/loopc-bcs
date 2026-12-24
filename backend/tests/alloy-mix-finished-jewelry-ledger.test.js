@@ -165,8 +165,8 @@ async function seedWipMixFixture() {
   return { user, fineGold, silver, wipItem, service, wipAcct, stockInHand }
 }
 
-describe('Vault → Finished Jewelry metal transfer (no Ledger JV)', () => {
-  test('books posted metal_transfer voucher + StockMovements + FINISHED lot, and posts 0 Ledger rows', async () => {
+describe('Vault → Finished Jewelry metal transfer', () => {
+  test('books posted metal_transfer voucher + StockMovements + FINISHED lot, and posts 0 Ledger rows when no ledger accounts are linked', async () => {
     const { user, fineGold, silver, wipItem, service, wipAcct } = await seedWipMixFixture()
     const fjAcct = await ChartOfAccount.create({
       accountName: 'Inventory - Finished Jewelry',
@@ -232,6 +232,108 @@ describe('Vault → Finished Jewelry metal transfer (no Ledger JV)', () => {
     // Full transfer closes the vault lot as FINISHED stock.
     const lots = await ProductionStockLot.find({ inventoryItemId: wipItem._id }).lean()
     expect(lots.every((l) => l.status === 'FINISHED')).toBe(true)
+  })
+
+  test('posts a Ledger JV at the transferred cost when source and finished jewelry have ledger accounts', async () => {
+    const { user, fineGold, silver, wipItem, service, wipAcct } = await seedWipMixFixture()
+    const fjAcct = await ChartOfAccount.create({
+      accountName: 'Inventory - Finished Jewelry (22k)',
+      accountCode: '12020',
+      accountType: 'Asset',
+      createdBy: user._id,
+    })
+    await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { ledgerAccountId: wipAcct._id } })
+    const fjItem = await InventoryItem.create({
+      name: 'Gold Chain Ledger Test',
+      sku: 'FJ-LEDGER-22K',
+      type: 'finished_good',
+      category: 'Finished Jewelry',
+      unit: 'g',
+      quantity: 0,
+      pcs: 0,
+      unitCost: 0,
+      ledgerAccountId: fjAcct._id,
+      createdBy: user._id,
+      updatedBy: user._id,
+    })
+
+    const posted = await service.postAlloyMix({
+      user,
+      tenant: 'mg',
+      karat: 22,
+      targetGross: 80,
+      finishedProductId: String(wipItem._id),
+      lines: [
+        { itemId: String(fineGold._id), gross: 50, role: 'gold', label: 'gold' },
+        { itemId: String(silver._id), gross: 30, role: 'silver', label: 'silver' },
+      ],
+    })
+    expect(posted.success).toBe(true)
+    const mixId = posted.mixJob?.id || posted.mixJob?._id
+
+    // Alloy cost of 50 per gram; transfer of 80 g = 4000 USD of cost to move.
+    await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { unitCost: 50 } })
+
+    const result = await transferVaultMixToFinishedJewelry({
+      user,
+      mixId,
+      productId: String(fjItem._id),
+      gross: 80,
+      pcs: 4,
+      note: 'ledger jv test',
+    })
+    expect(result.success !== false).toBe(true)
+    expect(result.ledgerPosted).toBe(true)
+    expect(result.accountingWarning).toBe('')
+
+    const jvs = await Ledger.find({ description: /Finished jewelry transfer/ }).lean()
+    expect(jvs).toHaveLength(1)
+    expect(String(jvs[0].debitAccountId)).toBe(String(fjAcct._id))
+    expect(String(jvs[0].creditAccountId)).toBe(String(wipAcct._id))
+    expect(Number(jvs[0].amount)).toBe(4000)
+    expect(jvs[0].referenceType).toBe('inventory')
+  })
+
+  test('warns and posts no Ledger JV when the finished jewelry item has no ledger account', async () => {
+    const { user, fineGold, silver, wipItem, service, wipAcct } = await seedWipMixFixture()
+    await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { ledgerAccountId: wipAcct._id } })
+    const fjItem = await InventoryItem.create({
+      name: 'Gold Chain No Ledger',
+      sku: 'FJ-NOLEDGER',
+      type: 'finished_good',
+      category: 'Finished Jewelry',
+      unit: 'g',
+      quantity: 0,
+      pcs: 0,
+      unitCost: 0,
+      createdBy: user._id,
+      updatedBy: user._id,
+    })
+    const posted = await service.postAlloyMix({
+      user,
+      tenant: 'mg',
+      karat: 22,
+      targetGross: 80,
+      finishedProductId: String(wipItem._id),
+      lines: [
+        { itemId: String(fineGold._id), gross: 50, role: 'gold', label: 'gold' },
+        { itemId: String(silver._id), gross: 30, role: 'silver', label: 'silver' },
+      ],
+    })
+    const mixId = posted.mixJob?.id || posted.mixJob?._id
+    await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { unitCost: 50 } })
+
+    const result = await transferVaultMixToFinishedJewelry({
+      user,
+      mixId,
+      productId: String(fjItem._id),
+      gross: 80,
+      pcs: 4,
+    })
+    expect(result.ledgerPosted).toBe(false)
+    expect(result.accountingWarning).toMatch(/no Ledger JV/)
+    const jvs = await Ledger.find({ description: /Finished jewelry transfer/ }).lean()
+    expect(jvs).toHaveLength(0)
   })
 
   test('blocks Finished jewelry booking onto Balance/alloy WIP (allows same-product remain +0)', async () => {

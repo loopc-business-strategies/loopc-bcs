@@ -3190,8 +3190,10 @@ async function findWipLedgerAccount({ ChartOfAccount, session = null }) {
  * Vault Room only: transfer full or partial weight of an in-vault alloy mix batch
  * into a Finished Jewelry InventoryItem (existing or created inline), posting
  * balanced StockMovements (OUT from WIP/alloy product, IN to Finished Jewelry),
- * updating/closing the open Vault Ops row & AlloyMixJob, and auto-booking a
- * posted Metal Transfer voucher (amount 0, no Ledger JV).
+ * updating/closing the open Vault Ops row & AlloyMixJob, auto-booking a
+ * posted Metal Transfer voucher (amount 0), and posting a Ledger JV at the
+ * transferred cost (Dr finished jewelry ledger, Cr alloy/WIP ledger) when both
+ * items have ledger accounts.
  */
 async function transferVaultMixToFinishedJewelry({
   user,
@@ -3385,7 +3387,7 @@ async function transferVaultMixToFinishedJewelry({
     )
   }
 
-  // 4. Auto-book posted Metal Transfer voucher (amount 0, no Ledger JV)
+  // 4. Auto-book posted Metal Transfer voucher (amount 0; cost is posted by the Ledger JV in 4a)
   const code = String(job.mixCode || '').toUpperCase()
   const rawPurity = Number(job.purity || 0)
   const purityFraction = rawPurity > 1 ? Number((rawPurity / 100).toFixed(4)) : Number(rawPurity.toFixed(4))
@@ -3394,8 +3396,42 @@ async function transferVaultMixToFinishedJewelry({
     : transferGross
   const metalTransferVocNo = `MT-${code}-${String(now.getTime()).slice(-4)}`
   let metalTransferId = ''
-  const ledgerPosted = false
-  const accountingWarning = ''
+  let ledgerPosted = false
+  let accountingWarning = ''
+  // 4a. Ledger JV for the cost that moved from alloy/WIP into finished jewelry:
+  // Dr finished jewelry ledger account, Cr alloy/WIP ledger account, at the transferred cost.
+  // Same-product vault close moves no value, so it posts nothing.
+  if (!sameProductReturn) {
+    const srcLedgerId = sourceItem?.ledgerAccountId ? String(sourceItem.ledgerAccountId) : ''
+    const tgtLedgerId = targetItem.ledgerAccountId ? String(targetItem.ledgerAccountId) : ''
+    if (!(sourceItem && transferValue > 0)) {
+      accountingWarning = 'Stock moved at zero cost, so no Ledger JV was posted'
+    } else if (!srcLedgerId || !tgtLedgerId) {
+      accountingWarning = 'Stock moved but no Ledger JV was posted: source or finished jewelry item has no ledger account'
+    } else if (srcLedgerId !== tgtLedgerId) {
+      const Ledger = require('../../models/Ledger')
+      await Ledger.create(
+        [
+          {
+            date: now,
+            debitAccountId: targetItem.ledgerAccountId,
+            creditAccountId: sourceItem.ledgerAccountId,
+            amount: transferValue,
+            description: `${reasonBase}: ${sourceItem.name} → ${targetItem.name}`,
+            referenceType: 'inventory',
+            referenceId: job._id,
+            createdBy: actorId,
+            updatedBy: actorId,
+            department: user?.department || '',
+            currency: 'USD',
+            exchangeRate: 1,
+          },
+        ],
+        writeOpts(session),
+      )
+      ledgerPosted = true
+    }
+  }
   // From/To account labels on the voucher only (amount 0, no Ledger rows).
   const fromAccount = sourceItem?.ledgerAccountId
     ? await withSession(ChartOfAccount.findById(sourceItem.ledgerAccountId).select('_id accountCode accountName').lean(), session)
@@ -3451,7 +3487,7 @@ async function transferVaultMixToFinishedJewelry({
               action: 'posted',
               fromStatus: 'draft',
               toStatus: 'posted',
-              comment: `Auto-booked Metal Transfer from Vault (${code} → ${targetItem.name}, no Ledger JV)`,
+              comment: `Auto-booked Metal Transfer from Vault (${code} → ${targetItem.name}${ledgerPosted ? ', with Ledger JV' : ', no Ledger JV'})`,
               actorId,
             },
           ],
