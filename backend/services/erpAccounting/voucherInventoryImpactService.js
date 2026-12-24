@@ -27,7 +27,6 @@ const {
 
 function createVoucherInventoryImpactService({
   ensureAccountByCode,
-  ensureChildAccountByName,
   InventoryItem,
   StockMovement,
   Ledger,
