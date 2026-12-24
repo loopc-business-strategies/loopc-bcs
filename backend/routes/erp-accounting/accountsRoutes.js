@@ -281,9 +281,11 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
 
     const targetAccountIds = scopedRelatedAccountIds.length ? scopedRelatedAccountIds : [account._id]
 
-    const [linkedCustomer, linkedVendor] = await Promise.all([
+    const [linkedCustomer, linkedVendor, latestRate, baseCurrency] = await Promise.all([
       Customer.findOne({ ledgerAccountId: account._id, isActive: true }).select('_id').lean(),
       Vendor.findOne({ ledgerAccountId: account._id, deletedAt: null }).select('_id').lean(),
+      getValuationMetalRate(),
+      Currency.findOne({ baseCurrency: true, isActive: true }).select('code').lean(),
     ])
 
     const transferPartyOr = [
@@ -295,14 +297,41 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
     if (linkedCustomer?._id) transferPartyOr.push({ customerId: linkedCustomer._id })
     if (linkedVendor?._id) transferPartyOr.push({ vendorId: linkedVendor._id })
 
-    const transferMetalTxs = await Transaction.find({
-      isDeleted: { $ne: true },
-      status: 'posted',
-      type: { $in: METAL_TRANSFER_LEDGER_TYPES },
-      $or: transferPartyOr,
-    })
-      .select('_id type date voucherMeta.vocNo voucherMeta.refNo voucherMeta.valueDate voucherMeta.lineItems voucherMeta.partyAccountId')
-      .lean()
+    const [transferMetalTxs, customerMetalTxs, vendorMetalTxs, customerDirectDeals] = await Promise.all([
+      Transaction.find({
+        isDeleted: { $ne: true },
+        status: 'posted',
+        type: { $in: METAL_TRANSFER_LEDGER_TYPES },
+        $or: transferPartyOr,
+      })
+        .select('_id type date voucherMeta.vocNo voucherMeta.refNo voucherMeta.valueDate voucherMeta.lineItems voucherMeta.partyAccountId')
+        .lean(),
+      linkedCustomer
+        ? Transaction.find({
+            customerId: linkedCustomer._id,
+            type: { $in: ['sale', 'purchase'] },
+            status: 'posted',
+            isDeleted: { $ne: true },
+          }).select('type metalFixStatus voucherMeta.fixingType voucherMeta.lineItems voucherMeta.fixings').lean()
+        : Promise.resolve([]),
+      linkedVendor
+        ? Transaction.find({
+            vendorId: linkedVendor._id,
+            type: { $in: ['sale', 'purchase'] },
+            status: 'posted',
+            isDeleted: { $ne: true },
+          }).select('type metalFixStatus voucherMeta.fixingType voucherMeta.lineItems voucherMeta.fixings').lean()
+        : Promise.resolve([]),
+      linkedCustomer?._id
+        ? DirectDeal.find({
+            status: 'confirmed',
+            isDeleted: { $ne: true },
+            'lineItems.customerId': linkedCustomer._id,
+          })
+            .select('lineItems.customerId lineItems.direction lineItems.metal lineItems.qty lineItems.stockCode')
+            .lean()
+        : Promise.resolve([]),
+    ])
 
     const transferTxIds = transferMetalTxs.map((tx) => tx._id).filter(Boolean)
 
@@ -312,7 +341,7 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
       referenceType: { $nin: METAL_TRANSFER_LEDGER_TYPES },
     }
 
-    const [debitAgg, creditAgg, latestRate, baseCurrency] = await Promise.all([
+    const [debitAgg, creditAgg] = await Promise.all([
       Ledger.aggregate([
         { $match: { debitAccountId: { $in: targetAccountIds }, ...ledgerExclusionMatch } },
         { $group: { _id: null, total: { $sum: { $multiply: ['$amount', { $ifNull: ['$exchangeRate', 1] }] } } } },
@@ -321,8 +350,6 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
         { $match: { creditAccountId: { $in: targetAccountIds }, ...ledgerExclusionMatch } },
         { $group: { _id: null, total: { $sum: { $multiply: ['$amount', { $ifNull: ['$exchangeRate', 1] }] } } } },
       ]),
-      getValuationMetalRate(),
-      Currency.findOne({ baseCurrency: true, isActive: true }).select('code').lean(),
     ])
 
     const debitTotal = Number(debitAgg[0]?.total || 0)
@@ -359,24 +386,6 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
     let cadmiumBalance = 0
     let otherBalance = 0
 
-    const [customerMetalTxs, vendorMetalTxs] = await Promise.all([
-      linkedCustomer
-        ? Transaction.find({
-            customerId: linkedCustomer._id,
-            type: { $in: ['sale', 'purchase'] },
-            status: 'posted',
-            isDeleted: { $ne: true },
-          }).select('type metalFixStatus voucherMeta.fixingType voucherMeta.lineItems voucherMeta.fixings').lean()
-        : Promise.resolve([]),
-      linkedVendor
-        ? Transaction.find({
-            vendorId: linkedVendor._id,
-            type: { $in: ['sale', 'purchase'] },
-            status: 'posted',
-            isDeleted: { $ne: true },
-          }).select('type metalFixStatus voucherMeta.fixingType voucherMeta.lineItems voucherMeta.fixings').lean()
-        : Promise.resolve([]),
-    ])
     const unfixedCustomerMetal = accumulateUnfixedMetalFromTransactions(customerMetalTxs)
     const unfixedVendorMetal = accumulateUnfixedMetalFromTransactions(vendorMetalTxs)
     goldBalance += unfixedCustomerMetal.gold + unfixedVendorMetal.gold
@@ -569,13 +578,6 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
     accumulateTransferMetalFromTransactions(transferMetalTxs)
 
     if (linkedCustomer?._id) {
-      const customerDirectDeals = await DirectDeal.find({
-        status: 'confirmed',
-        isDeleted: { $ne: true },
-        'lineItems.customerId': linkedCustomer._id,
-      })
-        .select('lineItems.customerId lineItems.direction lineItems.metal lineItems.qty lineItems.stockCode')
-        .lean()
       const directDealMetal = accumulateDirectDealMetalForCustomer(customerDirectDeals, linkedCustomer._id)
       goldBalance -= directDealMetal.gold
       silverBalance -= directDealMetal.silver
@@ -597,27 +599,30 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
       const idx = Number(match[1]) - 1
       return Number.isInteger(idx) && idx >= 0 ? idx : -1
     }
-    const linkedTransactions = await Transaction.find({
-      isDeleted: { $ne: true },
-      $or: [
-        { journalEntryId: { $in: ledgerIds } },
-        { _id: { $in: referenceIds } },
-      ],
-    })
-      .select('_id journalEntryId type amount currency exchangeRate voucherMeta.grandTotal voucherMeta.vocNo voucherMeta.refNo voucherMeta.fixingType voucherMeta.fixings voucherMeta.lineItems.vatNumber voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration voucherMeta.lineItems.pureWeight voucherMeta.lineItems.grossWeight voucherMeta.lineItems.purity voucherMeta.lineItems.premiumValue voucherMeta.lineItems.rateType voucherMeta.lineItems.weightInOz voucherMeta.lineItems.amountLC voucherMeta.lineItems.amountWithVAT voucherMeta.lineItems.totalAmount voucherMeta.lineItems.currCode voucherMeta.lineItems.currRate')
-      .lean()
-
     const voucherFixingRefIds = ledgerEntries
       .filter((entry) => String(entry.referenceType || '').toLowerCase() === 'voucher_fixing' && entry.referenceId)
       .map((entry) => entry.referenceId)
-    const fixedVoucherTxs = voucherFixingRefIds.length
-      ? await Transaction.find({
-        isDeleted: { $ne: true },
-        'voucherMeta.fixings._id': { $in: voucherFixingRefIds },
-      })
-        .select('_id type voucherMeta.vocNo voucherMeta.refNo voucherMeta.fixings voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration')
-        .lean()
-      : []
+    const [linkedTransactions, fixedVoucherTxs] = await Promise.all([
+      (ledgerIds.length || referenceIds.length)
+        ? Transaction.find({
+            isDeleted: { $ne: true },
+            $or: [
+              ...(ledgerIds.length ? [{ journalEntryId: { $in: ledgerIds } }] : []),
+              ...(referenceIds.length ? [{ _id: { $in: referenceIds } }] : []),
+            ],
+          })
+            .select('_id journalEntryId type amount currency exchangeRate voucherMeta.grandTotal voucherMeta.vocNo voucherMeta.refNo voucherMeta.fixingType voucherMeta.fixings voucherMeta.lineItems.vatNumber voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration voucherMeta.lineItems.pureWeight voucherMeta.lineItems.grossWeight voucherMeta.lineItems.purity voucherMeta.lineItems.premiumValue voucherMeta.lineItems.rateType voucherMeta.lineItems.weightInOz voucherMeta.lineItems.amountLC voucherMeta.lineItems.amountWithVAT voucherMeta.lineItems.totalAmount voucherMeta.lineItems.currCode voucherMeta.lineItems.currRate')
+            .lean()
+        : Promise.resolve([]),
+      voucherFixingRefIds.length
+        ? Transaction.find({
+            isDeleted: { $ne: true },
+            'voucherMeta.fixings._id': { $in: voucherFixingRefIds },
+          })
+            .select('_id type voucherMeta.vocNo voucherMeta.refNo voucherMeta.fixings voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration')
+            .lean()
+        : Promise.resolve([]),
+    ])
 
     const transactionByLedgerId = new Map()
     const transactionById = new Map()
