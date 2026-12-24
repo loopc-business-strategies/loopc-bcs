@@ -146,37 +146,24 @@ function createVoucherInventoryImpactService({
     })
     let cogsAccount = null
     if (isMetalStockOutType(transactionType) && !isMetalTransferType(transactionType)) {
-      const metalCode = resolveVoucherMetalCode(tx)
-      if (metalCode && typeof ensureChildAccountByName === 'function') {
-        cogsAccount = await ensureMetalFixingPlAccount({
-          user,
-          kind: 'purchase',
-          metalCode,
-          currency: tx.currency || BASE_CURRENCY_CODE,
-          ensureAccountByCode,
-          ensureChildAccountByName,
-          session,
-        })
-      }
-      if (!cogsAccount) {
-        const salesRevenue = await ensureAccountByCode({
-          user,
-          code: '4000',
-          name: 'Sales Revenue',
-          accountType: 'Income',
-          currency: tx.currency || BASE_CURRENCY_CODE,
-          session,
-        })
-        cogsAccount = await ensureAccountByCode({
-          user,
-          code: '5101',
-          name: 'Cost Of Goods Sold',
-          accountType: 'Income',
-          currency: tx.currency || BASE_CURRENCY_CODE,
-          session,
-          parentAccountId: salesRevenue?._id || null,
-        })
-      }
+      // COGS always posts to 5101 Cost Of Goods Sold; 92xxxx Purchase Fixing accounts are position-only.
+      const salesRevenue = await ensureAccountByCode({
+        user,
+        code: '4000',
+        name: 'Sales Revenue',
+        accountType: 'Income',
+        currency: tx.currency || BASE_CURRENCY_CODE,
+        session,
+      })
+      cogsAccount = await ensureAccountByCode({
+        user,
+        code: '5101',
+        name: 'Cost Of Goods Sold',
+        accountType: 'Income',
+        currency: tx.currency || BASE_CURRENCY_CODE,
+        session,
+        parentAccountId: salesRevenue?._id || null,
+      })
     }
 
     // Unfixed purchases only book their premium to inventory; the metal value arrives with each fixing.
