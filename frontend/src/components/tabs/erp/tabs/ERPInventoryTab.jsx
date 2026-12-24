@@ -1561,6 +1561,12 @@ export default function ERPInventoryTab({
             const parsedTarget = adjustTargetQty === '' ? NaN : Number(adjustTargetQty)
             const delta = Number.isFinite(parsedTarget) ? Math.round((parsedTarget - curQty) * 10000) / 10000 : 0
             const estValue = Math.round(Math.abs(delta) * curCost * 100) / 100
+            const rawPurity = Number(selectedItem?.purity)
+            const purity = !Number.isFinite(rawPurity) || rawPurity <= 0
+              ? 0
+              : (rawPurity > 1.2 && rawPurity <= 100 ? rawPurity / 100 : rawPurity)
+            const pureNew = Number.isFinite(parsedTarget) ? Math.round(parsedTarget * purity * 10000) / 10000 : 0
+            const pureDelta = Math.round((pureNew - curQty * purity) * 10000) / 10000
             const handleAdjustSubmit = async (e) => {
               e.preventDefault()
               if (!selectedItem || !Number.isFinite(parsedTarget) || parsedTarget < 0) return
@@ -1680,6 +1686,15 @@ export default function ERPInventoryTab({
                           </span>
                           {' '}· <strong>Value:</strong> {baseCurrencyCode} {estValue.toFixed(2)} (at {curCost}/unit)
                         </div>
+                        {purity > 0 && (
+                          <div style={{ marginTop: '0.25rem' }}>
+                            <strong>Pure Qty:</strong> {(curQty * purity).toLocaleString(undefined, { maximumFractionDigits: 4 })} → {pureNew.toLocaleString(undefined, { maximumFractionDigits: 4 })} g{' '}
+                            <span style={{ color: pureDelta > 0 ? '#15803D' : '#B91C1C', fontWeight: 700 }}>
+                              ({pureDelta > 0 ? '+' : ''}{pureDelta.toLocaleString(undefined, { maximumFractionDigits: 4 })})
+                            </span>
+                            <span style={{ color: '#64748B' }}> · purity {purity.toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+                          </div>
+                        )}
                         <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.2rem' }}>
                           {delta > 0
                             ? `Ledger: Dr ${selectedItem.name} / Cr Metal Loss (5500)`
