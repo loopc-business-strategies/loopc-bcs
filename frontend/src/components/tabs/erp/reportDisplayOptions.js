@@ -12,7 +12,7 @@ export function defaultReportDisplayOptions(baseCurrencyCode = 'USD') {
     showMetal: true,
     /** Created stock type value (`XAU::<id>::sku`) — scopes Trial Balance metal grams. Empty = all. */
     metalType: '',
-    calculateClosingStock: false,
+    calculateClosingStock: true,
     /** When true with Calculate Closing Stock: Net uses live MT4/market rates (gold + silver book). */
     useLiveClosingPrice: true,
     closingStockValue: '',
