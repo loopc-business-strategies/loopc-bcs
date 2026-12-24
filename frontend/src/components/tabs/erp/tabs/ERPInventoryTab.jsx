@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import erpInventoryApi from '../../../../api/erp-accounting/inventory'
 import StockTypeLivePrice from '../../../StockTypeLivePrice'
 import { resolveLiveMetalKey, resolveLiveInventoryUnitCost } from '../../../../utils/liveMetalRates'
 import { useVirtualTableRows } from '../../../../hooks/useVirtualTableRows'
@@ -162,6 +163,11 @@ export default function ERPInventoryTab({
   const [movementsCategoryFilter, setMovementsCategoryFilter] = useState('all')
   const [exportingInventory, setExportingInventory] = useState(false)
   const [exportingMovements, setExportingMovements] = useState(false)
+  const [showAdjustModal, setShowAdjustModal] = useState(false)
+  const [adjustItemId, setAdjustItemId] = useState('')
+  const [adjustTargetQty, setAdjustTargetQty] = useState('')
+  const [adjustReason, setAdjustReason] = useState('')
+  const [adjustSaving, setAdjustSaving] = useState(false)
   const {
     scrollRef: invScrollRef,
   } = useVirtualTableRows(sortedInventoryTableRows.length, { estimateSize: 44 })
@@ -734,6 +740,32 @@ export default function ERPInventoryTab({
                 />
                 Include 0
               </label>
+              {(_isSuperAdmin || _isFinance) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const first = (sortedInventoryTableRows || [])[0]?.item
+                    setAdjustItemId(first?._id || first?.id || '')
+                    setAdjustTargetQty(first ? String(Number(first.quantity || 0)) : '')
+                    setAdjustReason('')
+                    setShowAdjustModal(true)
+                  }}
+                  style={{
+                    padding: '0.35rem 0.7rem',
+                    border: 'none',
+                    borderRadius: '0.4rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    background: INV_MODAL.primaryBg,
+                    color: INV_MODAL.primaryFg,
+                    cursor: 'pointer',
+                    flex: '0 0 auto',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Adjust Stock
+                </button>
+              )}
             </div>
             {inventoryCategoryGroups.length === 0 ? (
               <div style={{ border: `1px dashed ${C.p2}`, borderRadius: '0.6rem', padding: '1rem', color: C.inkSoft, fontSize: '0.85rem' }}>
@@ -1520,6 +1552,173 @@ export default function ERPInventoryTab({
               </form>
             </div>
           )}
+
+          {showAdjustModal && (() => {
+            const adjustProducts = (sortedInventoryTableRows || []).map((r) => r.item).filter(Boolean)
+            const selectedItem = adjustProducts.find((p) => String(p._id || p.id) === String(adjustItemId)) || null
+            const curQty = Number(selectedItem?.quantity || 0)
+            const curCost = Number(selectedItem?.unitCost || 0)
+            const parsedTarget = adjustTargetQty === '' ? NaN : Number(adjustTargetQty)
+            const delta = Number.isFinite(parsedTarget) ? Math.round((parsedTarget - curQty) * 10000) / 10000 : 0
+            const estValue = Math.round(Math.abs(delta) * curCost * 100) / 100
+            const handleAdjustSubmit = async (e) => {
+              e.preventDefault()
+              if (!selectedItem || !Number.isFinite(parsedTarget) || parsedTarget < 0) return
+              if (Math.abs(delta) < 1e-6) {
+                setError?.('New quantity matches current quantity')
+                return
+              }
+              setAdjustSaving(true)
+              try {
+                await erpInventoryApi.adjustInventoryStock(_token, {
+                  itemId: selectedItem._id || selectedItem.id,
+                  targetQuantity: parsedTarget,
+                  reason: adjustReason.trim() || undefined,
+                })
+                setShowAdjustModal(false)
+                showNotification?.(`Adjusted ${selectedItem.name} to ${parsedTarget} (${delta > 0 ? '+' : ''}${delta})`)
+                await loadInventory?.()
+              } catch (err) {
+                setError?.(err?.response?.data?.message || err?.message || 'Stock adjustment failed')
+              } finally {
+                setAdjustSaving(false)
+              }
+            }
+            return (
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(15, 23, 42, 0.45)',
+                  zIndex: 1200,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '1rem',
+                }}
+                onClick={() => { if (!adjustSaving) setShowAdjustModal(false) }}
+              >
+                <form
+                  onSubmit={handleAdjustSubmit}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    width: '100%',
+                    maxWidth: '440px',
+                    background: INV_MODAL.cardBg,
+                    borderRadius: INV_MODAL.radius,
+                    overflow: 'hidden',
+                    boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
+                  }}
+                >
+                  <div style={{ background: INV_MODAL.headerBg, color: INV_MODAL.headerFg, padding: '0.9rem 1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Physical Stock Adjustment</div>
+                      <div style={{ fontSize: '0.72rem', color: INV_MODAL.headerMuted }}>Updates quantity &amp; posts gain/loss to Metal Loss (5500)</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={adjustSaving}
+                      onClick={() => setShowAdjustModal(false)}
+                      style={{ background: INV_MODAL.closeBtnBg, color: INV_MODAL.headerFg, border: 'none', borderRadius: '0.4rem', padding: '0.25rem 0.55rem', cursor: 'pointer', fontWeight: 700 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div style={{ padding: '1rem 1.1rem', background: INV_MODAL.bodyBg, display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                    <div>
+                      <label style={invFieldLabel}>Product</label>
+                      <select
+                        value={adjustItemId}
+                        onChange={(e) => {
+                          const id = e.target.value
+                          setAdjustItemId(id)
+                          const found = adjustProducts.find((p) => String(p._id || p.id) === String(id))
+                          setAdjustTargetQty(found ? String(Number(found.quantity || 0)) : '')
+                        }}
+                        style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputBg }}
+                        required
+                      >
+                        <option value="">Select product…</option>
+                        {adjustProducts.map((p) => (
+                          <option key={p._id || p.id} value={p._id || p.id}>
+                            {p.name} (Current: {Number(p.quantity || 0)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {selectedItem && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                        <div>
+                          <label style={invFieldLabel}>Current Qty</label>
+                          <input
+                            type="text"
+                            readOnly
+                            value={String(curQty)}
+                            style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputReadonlyBg }}
+                          />
+                        </div>
+                        <div>
+                          <label style={invFieldLabel}>New Exact Qty</label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={adjustTargetQty}
+                            onChange={(e) => setAdjustTargetQty(e.target.value)}
+                            style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputBg }}
+                            required
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {selectedItem && Number.isFinite(parsedTarget) && Math.abs(delta) >= 1e-6 && (
+                      <div style={{ background: INV_MODAL.cardBg, border: `1px solid ${INV_MODAL.cardBorder}`, borderRadius: '0.45rem', padding: '0.6rem 0.75rem', fontSize: '0.78rem', color: C.ink }}>
+                        <div>
+                          <strong>Change:</strong>{' '}
+                          <span style={{ color: delta > 0 ? '#15803D' : '#B91C1C', fontWeight: 700 }}>
+                            {delta > 0 ? '+' : ''}{delta}
+                          </span>
+                          {' '}· <strong>Value:</strong> {baseCurrencyCode} {estValue.toFixed(2)} (at {curCost}/unit)
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.2rem' }}>
+                          {delta > 0
+                            ? `Ledger: Dr ${selectedItem.name} / Cr Metal Loss (5500)`
+                            : `Ledger: Dr Metal Loss (5500) / Cr ${selectedItem.name}`}
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <label style={invFieldLabel}>Reason (optional)</label>
+                      <input
+                        type="text"
+                        value={adjustReason}
+                        onChange={(e) => setAdjustReason(e.target.value)}
+                        placeholder="e.g. Physical count adjustment to 7.05 g"
+                        style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputBg }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ padding: '0.8rem 1.1rem', background: INV_MODAL.footerBg, display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', borderTop: `1px solid ${INV_MODAL.cardBorder}` }}>
+                    <button
+                      type="button"
+                      disabled={adjustSaving}
+                      onClick={() => setShowAdjustModal(false)}
+                      style={{ padding: '0.55rem 1rem', background: INV_MODAL.cancelBg, color: INV_MODAL.cancelFg, border: 'none', borderRadius: '0.45rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={adjustSaving || !selectedItem || !Number.isFinite(parsedTarget) || Math.abs(delta) < 1e-6}
+                      style={{ padding: '0.55rem 1.1rem', background: INV_MODAL.primaryBg, color: INV_MODAL.primaryFg, border: 'none', borderRadius: '0.45rem', cursor: adjustSaving ? 'wait' : 'pointer', fontWeight: 700, fontSize: '0.82rem', opacity: (adjustSaving || !selectedItem || Math.abs(delta) < 1e-6) ? 0.6 : 1 }}
+                    >
+                      {adjustSaving ? 'Posting…' : 'Post Adjustment'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )
+          })()}
         </>
       )}
     </>

@@ -43,6 +43,12 @@ const stockOutSchema = Joi.object({
   currency: Joi.string().trim().allow('').max(10).optional(),
   description: Joi.string().trim().allow('').max(1000).optional(),
 })
+const stockAdjustSchema = Joi.object({
+  itemId: objectId.required(),
+  targetQuantity: Joi.number().min(0).required(),
+  unitCost: Joi.number().min(0).optional(),
+  reason: Joi.string().trim().allow('').max(500).optional(),
+})
 const alloyMixSchema = Joi.object({
   karat: Joi.number().positive().required(),
   targetGross: Joi.number().positive().required(),
@@ -389,6 +395,99 @@ function registerInventoryRoutes(deps) {
       res.json({ success: true, product: item, ledgerEntry })
     } catch (error) {
       respondRouteError(res, error, { tag: 'erp-accounting/inventory/stock-out' })
+    }
+  })
+
+  router.post('/inventory/adjust', protect, validateBody(stockAdjustSchema), async (req, res) => {
+    try {
+      if (!canWriteInventory(req.user)) return res.status(403).json({ success: false, message: 'Forbidden' })
+      const { itemId, targetQuantity, unitCost, reason = '' } = req.body
+
+      const item = await InventoryItem.findById(itemId)
+      if (!item || item.isDeleted) return res.status(404).json({ success: false, message: 'Product not found' })
+
+      const before = Number(item.quantity || 0)
+      const after = Math.round(Number(targetQuantity) * 10000) / 10000
+      const delta = Math.round((after - before) * 10000) / 10000
+      if (Math.abs(delta) < 1e-6) {
+        return res.status(400).json({ success: false, message: 'Target quantity matches current quantity' })
+      }
+
+      const effectiveCost = unitCost !== undefined && Number(unitCost) > 0
+        ? Number(unitCost)
+        : Number(item.unitCost || 0)
+      const amount = toMoney(Math.abs(delta) * effectiveCost)
+
+      const stockDate = new Date()
+      await assertPeriod({ tenant: req.tenant, date: stockDate })
+
+      let offsetAccountId = null
+      const lossMapping = await AccountMapping.findOne({ mappingType: 'alloy_metal_loss', isActive: true })
+        .select('debitAccountId')
+        .lean()
+      if (lossMapping?.debitAccountId) {
+        offsetAccountId = lossMapping.debitAccountId
+      } else {
+        const metalLossAcc = await ChartOfAccount.findOne({ accountCode: '5500', isActive: true })
+          .select('_id')
+          .lean()
+        offsetAccountId = metalLossAcc?._id || null
+      }
+
+      if (amount > 0 && item.ledgerAccountId && !offsetAccountId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Metal Loss account (5500) or alloy_metal_loss mapping not found',
+        })
+      }
+
+      const resolvedCurrency = await resolveStockMovementCurrency({
+        requestedCurrency: item.currency,
+        item,
+      })
+
+      const cleanReason = String(reason || '').trim() || `Physical stock count adjustment (${before} → ${after})`
+
+      item.quantity = after
+      item.updatedBy = req.user._id
+      await item.save()
+
+      const movement = await StockMovement.create({
+        itemId: item._id,
+        itemName: item.name,
+        change: delta,
+        quantityBefore: before,
+        quantityAfter: after,
+        valueDelta: delta > 0 ? amount : -amount,
+        carriesValue: amount > 0,
+        reason: cleanReason,
+        actorId: req.user._id,
+        actorName: req.user.name,
+      })
+
+      let ledgerEntry = null
+      if (amount > 0 && item.ledgerAccountId && offsetAccountId) {
+        const debitAccountId = delta > 0 ? item.ledgerAccountId : offsetAccountId
+        const creditAccountId = delta > 0 ? offsetAccountId : item.ledgerAccountId
+        ledgerEntry = await Ledger.create({
+          date: stockDate,
+          debitAccountId,
+          creditAccountId,
+          amount,
+          description: `${cleanReason} · ${item.name} (${delta > 0 ? '+' : ''}${delta})`,
+          referenceType: 'inventory',
+          referenceId: movement._id,
+          createdBy: req.user._id,
+          updatedBy: req.user._id,
+          department: req.user.department || '',
+          currency: resolvedCurrency,
+          exchangeRate: 1,
+        })
+      }
+
+      res.json({ success: true, product: item, movement, ledgerEntry, delta, amount })
+    } catch (error) {
+      respondRouteError(res, error, { tag: 'erp-accounting/inventory/adjust' })
     }
   })
 
