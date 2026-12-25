@@ -277,7 +277,7 @@ export default function ERPReportsTab({
     {
       useLiveClosingPrice: !(reportDisplay.calculateClosingStock && reportDisplay.useLiveClosingPrice === false),
       revaluation: closingStockSource,
-      livePrices: liveMetalPrices,
+      livePrices: { gold: goldPriceUSD, silver: silverPriceUSD },
       metalCode: reportDisplay.closingStockMetalCode,
       priceOz: reportDisplay.closingStockPriceOz,
     },
