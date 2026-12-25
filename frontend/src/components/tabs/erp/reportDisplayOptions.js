@@ -156,9 +156,11 @@ export function resolveTrialMetalPricePerGram({
     }
     const liveGold = Number(livePrices?.gold || 0)
     const liveSilver = Number(livePrices?.silver || 0)
+    const livePlatinum = Number(livePrices?.platinum || 0)
     if (!(prices.gold > 0) && liveGold > 0) prices.gold = liveGold
     if (!(prices.silver > 0) && liveSilver > 0) prices.silver = liveSilver
-    if (!(prices.gold > 0 || prices.silver > 0)) return null
+    if (!(prices.platinum > 0) && livePlatinum > 0) prices.platinum = livePlatinum
+    if (!(prices.gold > 0 || prices.silver > 0 || prices.platinum > 0)) return null
     return prices
   }
   const pricePerOz = Number(priceOz)

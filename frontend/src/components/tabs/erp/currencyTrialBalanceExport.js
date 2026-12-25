@@ -141,8 +141,8 @@ export function buildCurrencyTrialBalanceModel({
       '',
       '',
       '',
-      '',
-      '',
+      formatTrialMoneyCell(subtotal.amountDebit),
+      formatTrialMoneyCell(subtotal.amountCredit),
       ...netCells(subtotal.net),
     ], 'subtotal')
     return subtotal
@@ -158,10 +158,28 @@ export function buildCurrencyTrialBalanceModel({
     if (!pool.length) return
     push(blankRow(section.title), 'section')
     const singleNamedGroup = section.groups.length === 1 && section.groups[0][0] === section.title
+    const sectionTotal = blankTotals()
+    const addToSection = (sub) => {
+      sectionTotal.amountDebit += sub.amountDebit
+      sectionTotal.amountCredit += sub.amountCredit
+      sectionTotal.net += sub.net
+    }
     section.groups.forEach(([title, match]) => {
-      writeGroup(title, takeGroup(pool, match), !singleNamedGroup)
+      addToSection(writeGroup(title, takeGroup(pool, match), !singleNamedGroup))
     })
-    if (pool.length) writeGroup(section.title, pool.sort(compareCode), false)
+    if (pool.length) addToSection(writeGroup(section.title, pool.sort(compareCode), false))
+    if (!singleNamedGroup) {
+      push([
+        `Total - ${section.title}`,
+        '',
+        '',
+        '',
+        '',
+        formatTrialMoneyCell(sectionTotal.amountDebit),
+        formatTrialMoneyCell(sectionTotal.amountCredit),
+        ...netCells(sectionTotal.net),
+      ], 'result')
+    }
   })
 
   if (remaining.length) {

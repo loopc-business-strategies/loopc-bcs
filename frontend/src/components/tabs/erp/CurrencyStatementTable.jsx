@@ -1,15 +1,14 @@
 import { resolveVisibleTrialMetalKinds, TRIAL_METAL_KIND_DEFS } from './reportDisplayOptions'
 
 const PAIR_DEFS = [
-  { titleIndex: 3, indexes: [3, 4] },
   { titleIndex: 4, indexes: [5, 6] },
   { titleIndex: 5, indexes: [7, 8] },
 ]
 
 function visibleMoneyIndexes(moneyColumns) {
   if (moneyColumns?.debit === false && moneyColumns?.credit === false) return [7, 8]
-  if (moneyColumns?.net === false) return [3, 4, 5, 6]
-  return [3, 4, 5, 6, 7, 8]
+  if (moneyColumns?.net === false) return [5, 6]
+  return [5, 6, 7, 8]
 }
 
 function rowFill(kind) {
