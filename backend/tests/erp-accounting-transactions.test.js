@@ -413,16 +413,15 @@ describe('ERP accounting transactions workflow', () => {
     expect(Number(stockMovements[0].change)).toBe(-10)
 
     const ledgers = await Ledger.find({ referenceId: createRes.body.transaction._id })
-    expect(ledgers).toHaveLength(2)
+    // Grams-only stock: a sale posts the sales entry only, no COGS from stock
+    // (fixed purchases already post to 5101 Cost Of Goods Sold).
+    expect(ledgers).toHaveLength(1)
 
     const saleLedger = ledgers.find((entry) => entry.referenceType === 'sale')
-    const cogsLedger = ledgers.find((entry) => entry.referenceType === 'cogs')
+    expect(ledgers.find((entry) => entry.referenceType === 'cogs')).toBeUndefined()
     expect(String(saleLedger.debitAccountId)).toBe(String(receivableAccount._id))
     expect(Number(saleLedger.amount)).toBe(1500)
-    expect(String(cogsLedger.creditAccountId)).toBe(String(inventoryAccount._id))
-    expect(Number(cogsLedger.amount)).toBe(500)
-    expect(cogsLedger.currency).toBe('USD')
-    expect(Number(cogsLedger.exchangeRate)).toBe(1)
+    expect(String(inventoryAccount._id)).toBeTruthy()
 
     const secondPostRes = await request(app)
       .post(`/api/erp-accounting/transactions/${createRes.body.transaction._id}/post`)
@@ -432,7 +431,7 @@ describe('ERP accounting transactions workflow', () => {
     expect(secondPostRes.status).toBe(409)
 
     const ledgersAfterSecondPost = await Ledger.find({ referenceId: createRes.body.transaction._id })
-    expect(ledgersAfterSecondPost).toHaveLength(2)
+    expect(ledgersAfterSecondPost).toHaveLength(1)
   })
 
   test('posting purchase voucher updates vendor ledger, inventory, and balance sheet from voucher lines', async () => {
@@ -510,7 +509,8 @@ describe('ERP accounting transactions workflow', () => {
 
     const updatedItem = await InventoryItem.findById(item._id)
     expect(Number(updatedItem.quantity)).toBe(25)
-    expect(Number(updatedItem.unitCost)).toBe(56)
+    // Grams only: purchase value is expensed to 5101, existing cost is diluted, not raised.
+    expect(Number(updatedItem.unitCost)).toBeCloseTo((20 * 30) / 25, 4)
 
     const stockMovements = await StockMovement.find({ itemId: item._id })
     expect(stockMovements).toHaveLength(1)
@@ -584,34 +584,26 @@ describe('ERP accounting transactions workflow', () => {
     const unfixedId = await postPurchase('Pur/2026/0951', 'non-fixing', 26313.23)
     expect(await readItem()).toMatchObject({ quantity: 200, unitCost: 0 })
 
+    // Fixed purchase value is expensed to 5101; stock stays grams only.
     await postPurchase('Pur/2026/0952', 'fixing', 26357.15)
     const afterFixed = await readItem()
     expect(afterFixed.quantity).toBe(400)
-    expect(afterFixed.unitCost).toBeCloseTo(26357.15 / 400, 4)
+    expect(afterFixed.unitCost).toBe(0)
 
+    // Fixing value posts to Purchase Fixing, never onto stock cost.
     const fixRes = await request(app)
       .post(`/api/erp-accounting/transactions/${unfixedId}/fixings`)
       .set(authHeader(financeUser))
       .send({ rate: 4000, rateType: 'OZ', pureWeight: 200, date: new Date().toISOString() })
     expect(fixRes.status).toBe(201)
-    const fixingValue = 200 / 31.1034768 * 4000
-    expect((await readItem()).unitCost).toBeCloseTo((400 * 65.89 + fixingValue) / 400, 2)
+    expect((await readItem()).unitCost).toBe(0)
 
     const removeRes = await request(app)
       .delete(`/api/erp-accounting/transactions/${unfixedId}/fixings/${fixRes.body.fixing._id}`)
       .set(authHeader(financeUser))
       .send({ reason: 'wrong rate' })
     expect(removeRes.status).toBe(200)
-    expect((await readItem()).unitCost).toBeCloseTo(65.89, 2)
-
-    // A voucher posted before zero-cost stock already carries its value; fixing must not add it again.
-    await StockMovement.updateMany({ reason: /Pur\/2026\/0951/ }, { $set: { carriesValue: false } })
-    const legacyFixRes = await request(app)
-      .post(`/api/erp-accounting/transactions/${unfixedId}/fixings`)
-      .set(authHeader(financeUser))
-      .send({ rate: 4000, rateType: 'OZ', pureWeight: 200, date: new Date().toISOString() })
-    expect(legacyFixRes.status).toBe(201)
-    expect((await readItem()).unitCost).toBeCloseTo(65.89, 2)
+    expect((await readItem()).unitCost).toBe(0)
   })
 
   test('posting metal receipt voucher updates inventory without monetary ledger entry', async () => {

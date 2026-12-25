@@ -9,7 +9,6 @@ const {
   isMetalTransferType,
   isMetalProductTransferType,
   buildStockMovementReason,
-  stockMovementReasonPattern,
   sumVoucherLinePureWeight,
 } = require('../../utils/metalStockVoucherTypes')
 const {
@@ -31,7 +30,7 @@ function createVoucherInventoryImpactService({
   ensureAccountByCode,
   InventoryItem,
   StockMovement,
-  Ledger,
+  Ledger: _Ledger,
   toQty,
   BASE_CURRENCY_CODE,
 }) {
@@ -227,22 +226,22 @@ function createVoucherInventoryImpactService({
     const nextPcs = Math.max(0, beforePcs + movementPcs)
     const currentValue = beforeQty * Number(item.unitCost || 0)
     // Party metal_receipt: dilute with 0 value. Product Metal Transfer: carry From costAmount.
+    // Purchases (fixed or unfixed) add grams only: fixed value is expensed to 5101 and
+    // fixing value goes to Purchase Fixing, never onto stock.
     const isPartyTransfer = isMetalTransferType(transactionType)
     const isProductTransfer = isMetalProductTransferType(transactionType)
-    const isUnfixedPurchase = Boolean(plan.unfixedPurchase)
-    const incomingValue = isPartyTransfer
+    const isPurchase = transactionType === 'purchase'
+    const incomingValue = isPartyTransfer || isPurchase
       ? 0
-      : isProductTransfer || isUnfixedPurchase
+      : isProductTransfer
         ? postingMoney(Number(plan.incomingValue || 0))
         : Number(plan.lineAmount || 0)
     item.quantity = nextQty
     item.pcs = nextPcs
     item.lastRestockedAt = tx.date || new Date()
     item.updatedBy = user._id
-    if (isPartyTransfer) {
+    if (isPartyTransfer || isPurchase) {
       item.unitCost = nextQty > 0 ? toUnitCost(currentValue / nextQty) : 0
-    } else if (isUnfixedPurchase) {
-      item.unitCost = nextQty > 0 ? toUnitCost(Math.max(currentValue + incomingValue, 0) / nextQty) : 0
     } else if (incomingValue > 0 && nextQty > 0) {
       item.unitCost = toUnitCost((currentValue + incomingValue) / nextQty)
     } else if (isProductTransfer && nextQty > 0) {
@@ -260,8 +259,8 @@ function createVoucherInventoryImpactService({
       quantityAfter: nextQty,
       // Remember the book value this stock-in added so an edit or void can
       // take that value back out of the average cost before the new figures post.
-      valueDelta: isPartyTransfer ? 0 : incomingValue,
-      carriesValue: isUnfixedPurchase || isPartyTransfer || (!isProductTransfer && incomingValue > 0),
+      valueDelta: isPartyTransfer || isPurchase ? 0 : incomingValue,
+      carriesValue: !isPartyTransfer && !isPurchase && !isProductTransfer && incomingValue > 0,
       reason: buildStockMovementReason(tx, transactionType),
       actorId: user._id,
       actorName: user.name,
@@ -270,7 +269,7 @@ function createVoucherInventoryImpactService({
     return { item, plan }
   }
 
-  const applyStockOutPlan = async ({ user, tx, plan, transactionType, preparedImpact, session }) => {
+  const applyStockOutPlan = async ({ user, tx, plan, transactionType, session }) => {
     const item = await withSession(InventoryItem.findById(plan.item._id), session)
     if (!item || item.isDeleted) return
 
@@ -319,34 +318,8 @@ function createVoucherInventoryImpactService({
       actorId: user._id,
       actorName: user.name,
     }], writeOpts(session))
-
-    const cogsAmount = Number(plan.costAmount || 0)
-    const cogsAccountId = preparedImpact?.cogsAccountId || null
-    const inventoryAccountId = plan.inventoryAccountId || item.ledgerAccountId || null
-    if (
-      !isMetalTransferType(transactionType)
-      && !isMetalProductTransferType(transactionType)
-      && cogsAmount > 0
-      && cogsAccountId
-      && inventoryAccountId
-    ) {
-      await Ledger.create([{
-        date: tx.voucherMeta?.valueDate || tx.date || new Date(),
-        debitAccountId: cogsAccountId,
-        creditAccountId: inventoryAccountId,
-        amount: cogsAmount,
-        description: `COGS for ${item.name}${tx.voucherMeta?.vocNo ? ` #${tx.voucherMeta.vocNo}` : ''}`,
-        referenceType: 'cogs',
-        referenceId: tx._id,
-        createdBy: user._id,
-        updatedBy: user._id,
-        department: user.department || tx.department || '',
-        // Cost is already in base currency (quantity × unit cost). The voucher
-        // currency is only the party's foreign amount, so it must not convert COGS again.
-        currency: BASE_CURRENCY_CODE,
-        exchangeRate: 1,
-      }], writeOpts(session))
-    }
+    // No COGS from stock on metal stock-out: fixed purchases already post to 5101 and
+    // metal inventory carries grams only.
   }
 
   const applyVoucherInventoryImpact = async ({ user, tx, preparedImpact, session = null }) => {
@@ -417,40 +390,10 @@ function createVoucherInventoryImpactService({
   }
 
   /**
-   * A purchase fixing books metal value to the voucher's inventory account; spread it
-   * over the voucher's items (by grams) so their average cost matches the ledger.
-   * `amount` is in base currency; negative when a fixing is removed.
-   * Vouchers whose stock-in already carried their indicative value (posted before
-   * zero-cost unfixed stock) are skipped so that value is not counted twice.
+   * Metal inventory carries grams only: a purchase fixing's value posts to Purchase
+   * Fixing (92xxxx) and never changes stock average cost. Kept as a no-op hook.
    */
-  const applyVoucherFixingInventoryValue = async ({ tx, amount, session = null }) => {
-    const value = Number(amount || 0)
-    const vocNo = String(tx?.voucherMeta?.vocNo || '').trim()
-    if (String(tx?.type || '').toLowerCase() !== 'purchase' || !value || !vocNo) return
-    const zeroCostStockIn = await withSession(StockMovement.exists({
-      isDeleted: { $ne: true },
-      carriesValue: true,
-      reason: stockMovementReasonPattern('purchase', vocNo),
-    }), session)
-    if (!zeroCostStockIn) return
-    const resolved = await resolveVoucherInventoryItems(tx, session)
-    const totalQty = resolved.reduce((sum, row) => sum + row.quantity, 0)
-    if (!(totalQty > 0)) return
-
-    const byItem = new Map()
-    for (const { item, quantity } of resolved) {
-      const key = String(item._id)
-      const entry = byItem.get(key) || { item, share: 0 }
-      entry.share += value * (quantity / totalQty)
-      byItem.set(key, entry)
-    }
-    for (const { item, share } of byItem.values()) {
-      const qty = Number(item.quantity || 0)
-      if (!(qty > 0)) continue
-      item.unitCost = toUnitCost(Math.max(qty * Number(item.unitCost || 0) + share, 0) / qty)
-      await item.save(writeOpts(session))
-    }
-  }
+  const applyVoucherFixingInventoryValue = async () => {}
 
   return {
     applyVoucherFixingInventoryValue,

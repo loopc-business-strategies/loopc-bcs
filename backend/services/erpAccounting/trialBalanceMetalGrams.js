@@ -38,6 +38,11 @@ const roundGrams = (value) => Number(Number(value || 0).toFixed(3))
 
 function lineMetalKind(line = {}) {
   const stock = String(line?.stockCode || '').trim().toUpperCase()
+  // Explicit metal stock codes win over product-name text (e.g. "22k alloyed gold" is XAU).
+  if (stock === 'XAU') return 'gold'
+  if (stock === 'XAG') return 'silver'
+  if (stock === 'XPT') return 'platinum'
+  if (stock === 'XCU' || stock === 'CADMIUM' || stock === 'XCD') return 'alloy'
   const product = `${String(line?.productType || '')} ${String(line?.narration || '')}`.toLowerCase()
   if (stock === 'XAG' || stock.includes('SILV') || product.includes('silver') || product.includes('xag')) return 'silver'
   if (stock === 'XPT' || stock.includes('PLAT') || product.includes('platinum') || product.includes('xpt')) return 'platinum'

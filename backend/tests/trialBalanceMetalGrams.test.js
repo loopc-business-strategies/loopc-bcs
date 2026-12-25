@@ -112,6 +112,27 @@ describe('trial balance metal grams', () => {
     expect(presentMetalGrams(totals.get('party-1')).goldNet).toBeCloseTo(48.303, 3)
   })
 
+  test('explicit XAU stock code counts as gold even when the product name says alloy', () => {
+    const totals = accumulateTrialMetalGrams([
+      {
+        type: 'metal_payment',
+        date: '2026-12-03T00:00:00.000Z',
+        voucherMeta: {
+          partyAccountId: 'party-1',
+          lineItems: [
+            { stockCode: 'XAU', productType: '22k alloyed gold', pureWeight: 2.4816 },
+            { stockCode: 'XCU', productType: 'pure copper', pureWeight: 0.1462 },
+            { stockCode: 'XAG', productType: 'silver pure', pureWeight: 0.0522 },
+          ],
+        },
+      },
+    ], { accountsById, accountsByCode })
+    const party = presentMetalGrams(totals.get('party-1'))
+    expect(party.goldNet).toBeCloseTo(2.482, 3)
+    expect(party.alloyNet).toBeCloseTo(0.146, 3)
+    expect(party.silverNet).toBeCloseTo(0.052, 3)
+  })
+
   test('puts grams before the start date into the net only', () => {
     const totals = accumulateTrialMetalGrams([
       {
