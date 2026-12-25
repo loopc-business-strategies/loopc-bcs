@@ -128,7 +128,7 @@ export function defaultSummaryReportFilters() {
     comparePrevious: true,
     referenceType: '',
     minAmount: '',
-    calculateClosingStock: true,
+    calculateClosingStock: false,
     showClosedAccounts: false,
     excludeHedging: false,
     metalType: '',
