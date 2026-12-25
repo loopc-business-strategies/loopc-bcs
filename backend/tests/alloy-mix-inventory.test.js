@@ -132,7 +132,8 @@ describe('alloy mix inventory', () => {
     })
 
     expect(result.success).toBe(true)
-    expect(result.bookValue).toBeCloseTo(91.6 * 100 + 8.4 * 2, 1)
+    // Pure metal: no USD carried on the alloy mix step.
+    expect(result.bookValue).toBe(0)
     expect(result.finishedProduct.quantity).toBeCloseTo(100, 3)
 
     const afterGold = await InventoryItem.findById(fineGold._id)
@@ -141,11 +142,11 @@ describe('alloy mix inventory', () => {
     expect(Number(afterGold.quantity)).toBeCloseTo(108.4, 3)
     expect(Number(afterSilver.quantity)).toBeCloseTo(41.6, 3)
     expect(Number(afterFinished.quantity)).toBeCloseTo(100, 3)
-    expect(Number(afterFinished.unitCost)).toBeCloseTo(result.bookValue / 100, 1)
+    expect(Number(afterFinished.unitCost)).toBe(0)
 
     const outMoves = await StockMovement.find({ itemId: finished._id, change: { $gt: 0 }, isDeleted: { $ne: true } })
     expect(outMoves).toHaveLength(1)
-    expect(Number(outMoves[0].valueDelta)).toBeCloseTo(result.bookValue, 1)
+    expect(Number(outMoves[0].valueDelta)).toBe(0)
 
     const reversed = await svc.reverseAlloyMix({
       user,
@@ -399,8 +400,9 @@ describe('alloy mix inventory', () => {
     })
 
     expect(result.metalLossGross).toBeCloseTo(4, 3)
-    expect(result.metalLossBookValue).toBeCloseTo(400, 1)
-    expect(result.bookValue).toBeCloseTo(9600, 1)
+    // Grams only: no USD book value on the mix or on the metal loss.
+    expect(result.metalLossBookValue).toBe(0)
+    expect(result.bookValue).toBe(0)
     expect(Number((await InventoryItem.findById(fineGold._id)).quantity)).toBeCloseTo(100, 3)
     expect(Number((await InventoryItem.findById(finished._id)).quantity)).toBeCloseTo(96, 3)
 

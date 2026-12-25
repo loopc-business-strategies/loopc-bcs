@@ -573,17 +573,11 @@ function createAlloyMixService({
       finished.quantity = beforeOut
       const outQty = toQty(target)
       const nextOut = toQty(beforeOut + outQty)
-      const currentValue = beforeOut * Number(finished.unitCost || 0)
-      const lossBookValue = toMoney(
-        consumed.reduce((sum, row) => sum + (row.bookValue * (row.lineLossRatio || 0)), 0),
-      )
-      const incomingValue = toMoney(totalBookValue - lossBookValue)
+      // Pure metal tracking: alloy / department movements carry grams only, never USD.
+      // Finished unit cost and valueDelta are left untouched on this step.
       finished.quantity = nextOut
       finished.lastRestockedAt = stockDate
       finished.updatedBy = user._id
-      if (nextOut > 0) {
-        finished.unitCost = Number(((currentValue + incomingValue) / nextOut).toFixed(6))
-      }
       await finished.save(writeOpts(session))
 
       await StockMovement.create([{
@@ -592,8 +586,8 @@ function createAlloyMixService({
         change: outQty,
         quantityBefore: beforeOut,
         quantityAfter: nextOut,
-        valueDelta: incomingValue,
-        carriesValue: incomingValue > 0,
+        valueDelta: 0,
+        carriesValue: false,
         reason: metalLossGross > GROSS_EPS
           ? `${reasonBase} — receive ${finished.name} (metal loss ${metalLossGross} g)`
           : `${reasonBase} — receive ${finished.name}`,
@@ -601,36 +595,8 @@ function createAlloyMixService({
         actorName: user.name,
       }], writeOpts(session))
 
-      // Inventory-to-inventory GL for the finished share only.
-      // Never auto-post USD to Metal Loss — grams go via AML metal_payment; cash is manual.
-      if (Ledger && totalBookValue > 0) {
-        for (const row of consumed) {
-          if (!(row.bookValue > 0)) continue
-          const rowLoss = toMoney(row.bookValue * (row.lineLossRatio || 0))
-          const rowFinished = toMoney(row.bookValue - rowLoss)
-
-          if (
-            rowFinished > 0
-            && finished.ledgerAccountId
-            && row.ledgerAccountId
-            && String(row.ledgerAccountId) !== String(finished.ledgerAccountId)
-          ) {
-            await Ledger.create([{
-              date: stockDate,
-              debitAccountId: finished.ledgerAccountId,
-              creditAccountId: row.ledgerAccountId,
-              amount: rowFinished,
-              description: `${reasonBase}: ${row.name} → ${finished.name}`,
-              referenceType: 'inventory',
-              createdBy: user._id,
-              updatedBy: user._id,
-              department: user.department || '',
-              currency: 'USD',
-              exchangeRate: 1,
-            }], writeOpts(session))
-          }
-        }
-      }
+      // No USD Ledger JV on alloy mix steps (grams only). Metal loss is tracked via AML
+      // metal_payment grams below; any USD adjustment is a manual accountant entry.
 
       let metalLossPositionId = null
       if (metalLossGross > GROSS_EPS && metalLossMapping?.debitAccountId) {
@@ -655,7 +621,7 @@ function createAlloyMixService({
         karat: karatNum,
         targetGross: outQty,
         metalLossGross: metalLossGross > GROSS_EPS ? metalLossGross : 0,
-        metalLossBookValue: lossBookValue,
+        metalLossBookValue: 0,
         metalLossPositionId,
         metalLossByMetal: consumed
           .filter((row) => Number(row.amlLossGross) > GROSS_EPS)
@@ -674,7 +640,7 @@ function createAlloyMixService({
           unitCost: Number(finished.unitCost || 0),
         },
         consumed,
-        bookValue: incomingValue,
+        bookValue: 0,
         reason: reasonBase,
       }
 

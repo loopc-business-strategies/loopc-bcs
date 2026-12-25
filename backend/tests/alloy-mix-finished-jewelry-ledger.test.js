@@ -234,7 +234,7 @@ describe('Vault → Finished Jewelry metal transfer', () => {
     expect(lots.every((l) => l.status === 'FINISHED')).toBe(true)
   })
 
-  test('posts a Ledger JV at the transferred cost when source and finished jewelry have ledger accounts', async () => {
+  test('posts no USD Ledger JV even when source and finished jewelry have ledger accounts (pure metal movement)', async () => {
     const { user, fineGold, silver, wipItem, service, wipAcct } = await seedWipMixFixture()
     const fjAcct = await ChartOfAccount.create({
       accountName: 'Inventory - Finished Jewelry (22k)',
@@ -271,7 +271,6 @@ describe('Vault → Finished Jewelry metal transfer', () => {
     expect(posted.success).toBe(true)
     const mixId = posted.mixJob?.id || posted.mixJob?._id
 
-    // Alloy cost of 50 per gram; transfer of 80 g = 4000 USD of cost to move.
     await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { unitCost: 50 } })
 
     const result = await transferVaultMixToFinishedJewelry({
@@ -280,21 +279,20 @@ describe('Vault → Finished Jewelry metal transfer', () => {
       productId: String(fjItem._id),
       gross: 80,
       pcs: 4,
-      note: 'ledger jv test',
+      note: 'pure metal transfer test',
     })
     expect(result.success !== false).toBe(true)
-    expect(result.ledgerPosted).toBe(true)
+    expect(result.ledgerPosted).toBe(false)
     expect(result.accountingWarning).toBe('')
 
     const jvs = await Ledger.find({ description: /Finished jewelry transfer/ }).lean()
-    expect(jvs).toHaveLength(1)
-    expect(String(jvs[0].debitAccountId)).toBe(String(fjAcct._id))
-    expect(String(jvs[0].creditAccountId)).toBe(String(wipAcct._id))
-    expect(Number(jvs[0].amount)).toBe(4000)
-    expect(jvs[0].referenceType).toBe('inventory')
+    expect(jvs).toHaveLength(0)
+    const afterFj = await InventoryItem.findById(fjItem._id).lean()
+    expect(Number(afterFj.quantity)).toBeCloseTo(80, 3)
+    expect(Number(afterFj.unitCost)).toBe(0)
   })
 
-  test('warns and posts no Ledger JV when the finished jewelry item has no ledger account', async () => {
+  test('posts no Ledger JV and no warning when the finished jewelry item has no ledger account', async () => {
     const { user, fineGold, silver, wipItem, service, wipAcct } = await seedWipMixFixture()
     await InventoryItem.updateOne({ _id: wipItem._id }, { $set: { ledgerAccountId: wipAcct._id } })
     const fjItem = await InventoryItem.create({
@@ -331,7 +329,7 @@ describe('Vault → Finished Jewelry metal transfer', () => {
       pcs: 4,
     })
     expect(result.ledgerPosted).toBe(false)
-    expect(result.accountingWarning).toMatch(/no Ledger JV/)
+    expect(result.accountingWarning).toBe('')
     const jvs = await Ledger.find({ description: /Finished jewelry transfer/ }).lean()
     expect(jvs).toHaveLength(0)
   })

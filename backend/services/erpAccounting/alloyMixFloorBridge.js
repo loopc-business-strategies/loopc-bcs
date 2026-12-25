@@ -3309,8 +3309,6 @@ async function transferVaultMixToFinishedJewelry({
   if (sourceItem) {
     const srcBefore = toQty(sourceItem.quantity || 0)
     const srcAfter = Math.max(0, toQty(srcBefore - transferGross))
-    const unitCost = Number(sourceItem.unitCost || 0)
-    transferValue = unitCost > 0 ? Number((unitCost * transferGross).toFixed(2)) : 0
     sourceItem.quantity = srcAfter
     sourceItem.updatedBy = actorId
     await sourceItem.save(writeOpts(session))
@@ -3323,8 +3321,8 @@ async function transferVaultMixToFinishedJewelry({
           pcsChange: 0,
           quantityBefore: srcBefore,
           quantityAfter: srcAfter,
-          valueDelta: -transferValue,
-          carriesValue: transferValue > 0,
+          valueDelta: 0,
+          carriesValue: false,
           reason: reasonBase,
           actorId,
           actorName,
@@ -3341,10 +3339,6 @@ async function transferVaultMixToFinishedJewelry({
     targetItem.quantity = tgtAfter
     targetItem.pcs = Math.max(0, Number(targetItem.pcs || 0) + transferPcs)
     targetItem.lastRestockedAt = now
-    if (transferValue > 0 && tgtAfter > 0) {
-      const prevVal = Number(targetItem.unitCost || 0) * tgtBefore
-      targetItem.unitCost = Number(((prevVal + transferValue) / tgtAfter).toFixed(6))
-    }
     targetItem.updatedBy = actorId
     await targetItem.save(writeOpts(session))
     await StockMovement.create(
@@ -3356,8 +3350,8 @@ async function transferVaultMixToFinishedJewelry({
           pcsChange: transferPcs,
           quantityBefore: tgtBefore,
           quantityAfter: tgtAfter,
-          valueDelta: transferValue,
-          carriesValue: transferValue > 0,
+          valueDelta: 0,
+          carriesValue: false,
           reason: reasonBase,
           actorId,
           actorName,
@@ -3398,40 +3392,8 @@ async function transferVaultMixToFinishedJewelry({
   let metalTransferId = ''
   let ledgerPosted = false
   let accountingWarning = ''
-  // 4a. Ledger JV for the cost that moved from alloy/WIP into finished jewelry:
-  // Dr finished jewelry ledger account, Cr alloy/WIP ledger account, at the transferred cost.
-  // Same-product vault close moves no value, so it posts nothing.
-  if (!sameProductReturn) {
-    const srcLedgerId = sourceItem?.ledgerAccountId ? String(sourceItem.ledgerAccountId) : ''
-    const tgtLedgerId = targetItem.ledgerAccountId ? String(targetItem.ledgerAccountId) : ''
-    if (!(sourceItem && transferValue > 0)) {
-      accountingWarning = 'Stock moved at zero cost, so no Ledger JV was posted'
-    } else if (!srcLedgerId || !tgtLedgerId) {
-      accountingWarning = 'Stock moved but no Ledger JV was posted: source or finished jewelry item has no ledger account'
-    } else if (srcLedgerId !== tgtLedgerId) {
-      const Ledger = require('../../models/Ledger')
-      await Ledger.create(
-        [
-          {
-            date: now,
-            debitAccountId: targetItem.ledgerAccountId,
-            creditAccountId: sourceItem.ledgerAccountId,
-            amount: transferValue,
-            description: `${reasonBase}: ${sourceItem.name} → ${targetItem.name}`,
-            referenceType: 'inventory',
-            referenceId: job._id,
-            createdBy: actorId,
-            updatedBy: actorId,
-            department: user?.department || '',
-            currency: 'USD',
-            exchangeRate: 1,
-          },
-        ],
-        writeOpts(session),
-      )
-      ledgerPosted = true
-    }
-  }
+  // 4a. Pure metal movement: Vault -> Finished Jewelry never posts a USD Ledger JV.
+  // Metal weight moves via StockMovements + Metal Transfer voucher (amount 0).
   // From/To account labels on the voucher only (amount 0, no Ledger rows).
   const fromAccount = sourceItem?.ledgerAccountId
     ? await withSession(ChartOfAccount.findById(sourceItem.ledgerAccountId).select('_id accountCode accountName').lean(), session)
