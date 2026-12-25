@@ -292,6 +292,33 @@ function buildClosingStockTrialRow(revaluation) {
   }
 }
 
+function buildAvailableStockByCategory(items = []) {
+  const rows = []
+  for (const item of items || []) {
+    const qty = Number(item?.quantity || 0)
+    if (!(qty > 0)) continue
+    const meta = parseItemCategory(item.category)
+    const metal = String(meta.metalType || meta.mainStock || '').trim().toLowerCase() || 'other'
+    const rawPurity = Number(meta.productPurity || 0)
+    const purity = rawPurity > 1.2 ? rawPurity / 1000 : rawPurity > 0 ? rawPurity : 1
+    const pureGrams = roundGrams(qty * purity)
+    if (!(pureGrams > 0)) continue
+    const accountCode = String(item?.ledgerAccountId?.accountCode || item?.sku || '').trim()
+    const accountName = String(item?.name || item?.sku || 'Inventory Stock').trim()
+    rows.push({
+      accountCode,
+      accountName,
+      metal,
+      category: String(meta.category || item?.type || 'raw_material').trim(),
+      pureGrams,
+      grossGrams: roundGrams(qty),
+      unit: String(item?.unit || 'g').trim(),
+      unitCost: Number(item?.unitCost || 0),
+    })
+  }
+  return rows.sort((a, b) => (a.accountCode || a.accountName).localeCompare(b.accountCode || b.accountName))
+}
+
 module.exports = {
   parseItemCategory,
   resolveInventoryItemPureStock,
@@ -299,4 +326,5 @@ module.exports = {
   computeMetalBookRevaluation,
   loadMetalBookRevaluation,
   buildClosingStockTrialRow,
+  buildAvailableStockByCategory,
 }

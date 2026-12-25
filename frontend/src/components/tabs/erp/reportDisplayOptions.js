@@ -220,6 +220,47 @@ export function applyTrialMetalPriceNets(rows = [], {
   })
 }
 
+/**
+ * Build Balance Sheet asset rows for available inventory stock by category,
+ * valued from pure weight × chosen price (live or manual).
+ */
+export function buildBalanceSheetInventoryAssets(inventoryStock = [], {
+  useLiveClosingPrice = true,
+  revaluation = null,
+  livePrices = null,
+  metalCode = '',
+  priceOz = null,
+} = {}) {
+  const prices = resolveTrialMetalPricePerGram({
+    useLiveClosingPrice,
+    revaluation,
+    livePrices,
+    metalCode,
+    priceOz,
+  })
+  return (inventoryStock || [])
+    .filter((item) => Number(item?.pureGrams || 0) > 0)
+    .map((item) => {
+      const pureGrams = Number(item.pureGrams || 0)
+      const metalKey = String(item.metal || '').trim().toLowerCase()
+      const pricePerGram = Number(prices?.[metalKey] || 0)
+      const value = pricePerGram > 0
+        ? roundTrialMoney(pureGrams * pricePerGram)
+        : roundTrialMoney(Number(item.grossGrams || 0) * Number(item.unitCost || 0))
+      return {
+        accountCode: item.accountCode || '',
+        accountName: `${item.accountName || 'Stock'} (${pureGrams.toFixed(3)} g pure)`,
+        balance: value,
+        balanceExact: value,
+        direction: 'Dr',
+        isCurrent: true,
+        isInventoryStock: true,
+        metal: metalKey,
+        pureGrams,
+      }
+    })
+}
+
 export function reportAccountGroup(row = {}) {
   if (row?.unposted) return ''
   const name = String(row?.accountName || '')

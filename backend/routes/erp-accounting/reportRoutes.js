@@ -49,7 +49,7 @@ const {
   listActiveVoucherFixings,
   resolveDirectDealCompanyDirection,
 } = require('../../services/erpAccounting/metalPositionPolicy')
-const { buildClosingStockTrialRow, loadMetalBookRevaluation } = require('../../services/erpAccounting/metalBookRevaluation')
+const { buildAvailableStockByCategory, buildClosingStockTrialRow, loadMetalBookRevaluation } = require('../../services/erpAccounting/metalBookRevaluation')
 const {
   computeMarginMetricsRaw,
   shouldSuppressSpotMetalMtmForCustomerDashboard,
@@ -626,15 +626,20 @@ router.get('/reports/balance-sheet', protect, reportExportLimiter, async (req, r
     const { payload } = await reportCache.getOrCompute(cacheKey, async () => {
 
     const anchorDate = endDate ? new Date(endDate) : new Date()
-    const [snapshot, comparisonData] = await Promise.all([
+    const [snapshot, comparisonData, inventoryItems] = await Promise.all([
       buildBalanceSheetSummary(endDate, includeZeroRows),
       withComparisons ? buildBalanceSheetComparisons(anchorDate, includeZeroRows) : Promise.resolve({ monthlyComparison: [], quarterlyComparison: [] }),
+      InventoryItem.find({ isDeleted: { $ne: true }, quantity: { $gt: 0 } })
+        .populate('ledgerAccountId', 'accountCode accountName')
+        .lean(),
     ])
+    const inventoryStock = buildAvailableStockByCategory(inventoryItems)
 
     const payload = {
       success: true,
       asOfDate: endDate || null,
       assets: snapshot.assets,
+      inventoryStock,
       liabilities: snapshot.liabilities,
       equity: snapshot.equity,
       totalAssets: snapshot.totalAssets,

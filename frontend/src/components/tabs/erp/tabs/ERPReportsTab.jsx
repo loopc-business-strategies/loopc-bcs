@@ -17,6 +17,7 @@ import {
   reportMoneyColumns,
   resolveTrialClosingStockRow,
   applyTrialMetalPriceNets,
+  buildBalanceSheetInventoryAssets,
   filterTrialMetalGramOptions,
   filterTrialRowsByGroup,
   formatReportGrams,
@@ -271,8 +272,22 @@ export default function ERPReportsTab({
     ...(reports.profitLoss?.incomeBreakdown || []),
     ...(reports.profitLoss?.expenseBreakdown || []),
   ])
+  const balanceSheetInventoryAssets = buildBalanceSheetInventoryAssets(
+    reports.balanceSheet?.inventoryStock || [],
+    {
+      useLiveClosingPrice: !(reportDisplay.calculateClosingStock && reportDisplay.useLiveClosingPrice === false),
+      revaluation: closingStockSource,
+      livePrices: liveMetalPrices,
+      metalCode: reportDisplay.closingStockMetalCode,
+      priceOz: reportDisplay.closingStockPriceOz,
+    },
+  )
+  const balanceSheetAssetsWithStock = [
+    ...(reports.balanceSheet?.assets || []),
+    ...balanceSheetInventoryAssets,
+  ]
   const balanceSheetCurrencyModel = buildCurrencyBalanceSheetModel({
-    assets: reports.balanceSheet?.assets || [],
+    assets: balanceSheetAssetsWithStock,
     liabilities: reports.balanceSheet?.liabilities || [],
     equity: reports.balanceSheet?.equity || [],
     convert: convertAmount,
@@ -280,7 +295,7 @@ export default function ERPReportsTab({
     displayCurrency,
   })
   const balanceSheetMetaByKey = currencyRowMetaMap([
-    ...(reports.balanceSheet?.assets || []),
+    ...balanceSheetAssetsWithStock,
     ...(reports.balanceSheet?.liabilities || []),
     ...(reports.balanceSheet?.equity || []),
   ])

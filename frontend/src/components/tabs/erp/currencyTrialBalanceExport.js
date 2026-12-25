@@ -447,6 +447,7 @@ export function buildCurrencyBalanceSheetModel({
 
   const cash = take(assetPool, (row) => /cash/i.test(row.accountName || '') && !/bank/i.test(row.accountName || ''))
   const bank = take(assetPool, (row) => /bank/i.test(row.accountName || ''))
+  const inventoryStock = take(assetPool, (row) => Boolean(row.isInventoryStock) || /\bstock\b|\binventory\b|\bvault\b|\bbullion\b/i.test(row.accountName || ''))
   const debtors = take(assetPool, (row) => /\(debtor\)|\bdebtor\b/i.test(row.accountName || ''))
   const otherCurrentAssets = take(assetPool, (row) => sheetIsCurrent(row))
   const fixedAssets = assetPool.sort(compareCode)
@@ -456,7 +457,7 @@ export function buildCurrencyBalanceSheetModel({
   const otherCurrentLiabilities = take(liabilityPool, (row) => sheetIsCurrent(row))
   const longTermLiabilities = liabilityPool.sort(compareCode)
 
-  const hasCurrentAssets = cash.length || bank.length || debtors.length || otherCurrentAssets.length
+  const hasCurrentAssets = cash.length || bank.length || inventoryStock.length || debtors.length || otherCurrentAssets.length
   const hasCurrentLiabilities = vat.length || creditors.length || otherCurrentLiabilities.length
 
   push(blankRow('ASSETS'), 'section')
@@ -476,6 +477,7 @@ export function buildCurrencyBalanceSheetModel({
     }
     push(['Sub Total - CASH & BANK BALANCES', '', '', '', '', '', '', ...netCells(currentAssets.signed)], 'subtotal')
   }
+  currentAssets = addSheetTotals(currentAssets, writeGroup('AVAILABLE STOCK', inventoryStock))
   currentAssets = addSheetTotals(currentAssets, writeGroup('TRADE DEBTOR', debtors))
   currentAssets = addSheetTotals(currentAssets, writeGroup('OTHER CURRENT ASSETS', otherCurrentAssets))
   if (hasCurrentAssets) {
