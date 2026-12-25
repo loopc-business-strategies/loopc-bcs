@@ -212,11 +212,13 @@ export function applyTrialMetalPriceNets(rows = [], {
     const marketNet = metalMarketNetFromTrialRow(row, prices)
     if (marketNet == null) return row
     const bookNet = Number(row.net || 0)
+    const netEquity = roundTrialMoney(bookNet + marketNet)
     return {
       ...row,
       bookNet,
       metalRevaluation: marketNet,
-      net: roundTrialMoney(bookNet + marketNet),
+      net: netEquity,
+      netExact: netEquity,
       metalPriced: true,
     }
   })

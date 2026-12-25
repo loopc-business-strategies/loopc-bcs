@@ -10,6 +10,12 @@ export function trialBalanceRowsForView(reportView, rows) {
   return list.filter((row) => {
     if (row?.unposted) return true
     const n = Math.abs(Number(row.net ?? 0))
-    return n > TRIAL_BALANCE_AMOUNT_EPS
+    if (n > TRIAL_BALANCE_AMOUNT_EPS) return true
+    return (
+      Math.abs(Number(row.goldNet ?? 0)) > TRIAL_BALANCE_AMOUNT_EPS
+      || Math.abs(Number(row.silverNet ?? 0)) > TRIAL_BALANCE_AMOUNT_EPS
+      || Math.abs(Number(row.platinumNet ?? 0)) > TRIAL_BALANCE_AMOUNT_EPS
+      || Math.abs(Number(row.alloyNet ?? 0)) > TRIAL_BALANCE_AMOUNT_EPS
+    )
   })
 }
