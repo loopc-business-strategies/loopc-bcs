@@ -141,9 +141,14 @@ function createVoucherInventoryImpactService({
       currency: tx.currency || BASE_CURRENCY_CODE,
       session,
     })
+    // Unfixed purchases only book their premium to inventory; the metal value arrives with each fixing.
+    const isUnfixedPurchase = transactionType === 'purchase'
+      && isUnfixedFixingType(tx?.voucherMeta?.fixingType || tx?.metalFixStatus)
+    const isFixedPurchase = transactionType === 'purchase' && !isUnfixedPurchase
+
     let cogsAccount = null
-    if (isMetalStockOutType(transactionType) && !isMetalTransferType(transactionType)) {
-      // COGS always posts to 5101 Cost Of Goods Sold; 92xxxx Purchase Fixing accounts are position-only.
+    if ((isMetalStockOutType(transactionType) && !isMetalTransferType(transactionType)) || isFixedPurchase) {
+      // Fixed purchases & sale COGS both post to 5101 Cost Of Goods Sold; 92xxxx Purchase Fixing accounts are position-only.
       const salesRevenue = await ensureAccountByCode({
         user,
         code: '4000',
@@ -163,11 +168,10 @@ function createVoucherInventoryImpactService({
       })
     }
 
-    // Unfixed purchases only book their premium to inventory; the metal value arrives with each fixing.
-    const isUnfixedPurchase = transactionType === 'purchase'
-      && isUnfixedFixingType(tx?.voucherMeta?.fixingType || tx?.metalFixStatus)
     const inventoryPlans = resolvedLines.map(({ line, item, quantity, lineAmount }) => {
-      const inventoryAccountId = item.ledgerAccountId || defaultInventoryAccount._id
+      const inventoryAccountId = isFixedPurchase && cogsAccount?._id
+        ? cogsAccount._id
+        : (item.ledgerAccountId || defaultInventoryAccount._id)
       const transferSide = String(line?.transferSide || '').toLowerCase()
       const isOutPlan = isMetalStockOutType(transactionType)
         || (isMetalProductTransferType(transactionType) && transferSide === 'from')
