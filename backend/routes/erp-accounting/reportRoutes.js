@@ -481,7 +481,7 @@ async function listPostedPurchaseAndSaleVouchers({ Transaction, toMoney, buildDa
   const dateQuery = buildDateQuery(startDate, endDate)
   if (dateQuery) query.date = dateQuery
   const rows = await Transaction.find(query)
-    .select('type date amount currency exchangeRate voucherMeta.vocNo voucherMeta.partyCode voucherMeta.partyName voucherMeta.lineItems.amountLC voucherMeta.lineItems.amountWithVAT')
+    .select('type date amount currency exchangeRate metalFixStatus voucherMeta.fixingType voucherMeta.vocNo voucherMeta.partyCode voucherMeta.partyName voucherMeta.lineItems.amountLC voucherMeta.lineItems.amountWithVAT')
     .sort({ date: 1, createdAt: 1 })
     .lean()
   const vouchers = rows.map((tx) => {
@@ -497,11 +497,14 @@ async function listPostedPurchaseAndSaleVouchers({ Transaction, toMoney, buildDa
       date: tx.date || null,
       partyCode: String(tx?.voucherMeta?.partyCode || ''),
       partyName: String(tx?.voucherMeta?.partyName || ''),
+      unfixed: isUnfixedFixingType(tx?.voucherMeta?.fixingType || tx?.metalFixStatus),
       amount,
     }
   })
-  const totalSales = toMoney(vouchers.filter((row) => row.type === 'sale').reduce((sum, row) => sum + Number(row.amount || 0), 0))
-  const totalPurchases = toMoney(vouchers.filter((row) => row.type === 'purchase').reduce((sum, row) => sum + Number(row.amount || 0), 0))
+  // Unfixed vouchers carry indicative value only; their value arrives with each fixing (91xxxx / 92xxxx).
+  const fixedVouchers = vouchers.filter((row) => !row.unfixed)
+  const totalSales = toMoney(fixedVouchers.filter((row) => row.type === 'sale').reduce((sum, row) => sum + Number(row.amount || 0), 0))
+  const totalPurchases = toMoney(fixedVouchers.filter((row) => row.type === 'purchase').reduce((sum, row) => sum + Number(row.amount || 0), 0))
   return { vouchers, totalSales, totalPurchases }
 }
 
@@ -516,6 +519,7 @@ router.get('/reports/profit-loss', protect, reportExportLimiter, async (req, res
     const cacheKey = reportCache.buildKey([
       reportTenantKey(req),
       'profit-loss',
+      'v2-fixed-vouchers-only',
       startDate,
       endDate,
       comparePrevious,
