@@ -166,6 +166,7 @@ export default function ERPInventoryTab({
   const [showAdjustModal, setShowAdjustModal] = useState(false)
   const [adjustItemId, setAdjustItemId] = useState('')
   const [adjustTargetQty, setAdjustTargetQty] = useState('')
+  const [adjustTargetPcs, setAdjustTargetPcs] = useState('')
   const [adjustReason, setAdjustReason] = useState('')
   const [adjustSaving, setAdjustSaving] = useState(false)
   const {
@@ -747,6 +748,7 @@ export default function ERPInventoryTab({
                     const first = (sortedInventoryTableRows || [])[0]?.item
                     setAdjustItemId(first?._id || first?.id || '')
                     setAdjustTargetQty(first ? String(Number(first.quantity || 0)) : '')
+                    setAdjustTargetPcs(first ? String(Number(first.pcs || 0)) : '')
                     setAdjustReason('')
                     setShowAdjustModal(true)
                   }}
@@ -1567,11 +1569,21 @@ export default function ERPInventoryTab({
               : (rawPurity > 1.2 && rawPurity <= 100 ? rawPurity / 100 : rawPurity)
             const pureNew = Number.isFinite(parsedTarget) ? Math.round(parsedTarget * purity * 10000) / 10000 : 0
             const pureDelta = Math.round((pureNew - curQty * purity) * 10000) / 10000
+            const curPcs = Number(selectedItem?.pcs || 0)
+            const parsedPcs = adjustTargetPcs === '' ? curPcs : Number(adjustTargetPcs)
+            const pcsValid = Number.isInteger(parsedPcs) && parsedPcs >= 0
+            const pcsDelta = pcsValid ? parsedPcs - curPcs : 0
+            const hasQtyChange = Number.isFinite(parsedTarget) && Math.abs(delta) >= 1e-6
+            const hasChange = hasQtyChange || pcsDelta !== 0
             const handleAdjustSubmit = async (e) => {
               e.preventDefault()
               if (!selectedItem || !Number.isFinite(parsedTarget) || parsedTarget < 0) return
-              if (Math.abs(delta) < 1e-6) {
-                setError?.('New quantity matches current quantity')
+              if (!pcsValid) {
+                setError?.('PCS must be a whole number, 0 or more')
+                return
+              }
+              if (!hasChange) {
+                setError?.('New quantity and PCS match current values')
                 return
               }
               setAdjustSaving(true)
@@ -1579,10 +1591,11 @@ export default function ERPInventoryTab({
                 await inventoryApi.adjustInventoryStock(_token, {
                   itemId: selectedItem._id || selectedItem.id,
                   targetQuantity: parsedTarget,
+                  ...(pcsDelta !== 0 ? { targetPcs: parsedPcs } : {}),
                   reason: adjustReason.trim() || undefined,
                 })
                 setShowAdjustModal(false)
-                showNotification?.(`Adjusted ${selectedItem.name} to ${parsedTarget} (${delta > 0 ? '+' : ''}${delta})`)
+                showNotification?.(`Adjusted ${selectedItem.name} to ${parsedTarget}${pcsDelta !== 0 ? ` · ${parsedPcs} pcs` : ''}`)
                 await loadInventory?.()
               } catch (err) {
                 setError?.(err?.response?.data?.message || err?.message || 'Stock adjustment failed')
@@ -1619,7 +1632,7 @@ export default function ERPInventoryTab({
                   <div style={{ background: INV_MODAL.headerBg, color: INV_MODAL.headerFg, padding: '0.9rem 1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Physical Stock Adjustment</div>
-                      <div style={{ fontSize: '0.72rem', color: INV_MODAL.headerMuted }}>Updates quantity &amp; posts gain/loss to Metal Loss (5500)</div>
+                      <div style={{ fontSize: '0.72rem', color: INV_MODAL.headerMuted }}>Updates quantity / PCS &amp; posts gain/loss to Metal Loss (5500)</div>
                     </div>
                     <button
                       type="button"
@@ -1640,6 +1653,7 @@ export default function ERPInventoryTab({
                           setAdjustItemId(id)
                           const found = adjustProducts.find((p) => String(p._id || p.id) === String(id))
                           setAdjustTargetQty(found ? String(Number(found.quantity || 0)) : '')
+                          setAdjustTargetPcs(found ? String(Number(found.pcs || 0)) : '')
                         }}
                         style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputBg }}
                         required
@@ -1675,9 +1689,38 @@ export default function ERPInventoryTab({
                             required
                           />
                         </div>
+                        <div>
+                          <label style={invFieldLabel}>Current PCS</label>
+                          <input
+                            type="text"
+                            readOnly
+                            value={String(curPcs)}
+                            style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputReadonlyBg }}
+                          />
+                        </div>
+                        <div>
+                          <label style={invFieldLabel}>New PCS</label>
+                          <input
+                            type="number"
+                            step="1"
+                            min="0"
+                            value={adjustTargetPcs}
+                            onChange={(e) => setAdjustTargetPcs(e.target.value)}
+                            style={{ ...modalInputStyle, width: '100%', background: INV_MODAL.inputBg }}
+                          />
+                        </div>
                       </div>
                     )}
-                    {selectedItem && Number.isFinite(parsedTarget) && Math.abs(delta) >= 1e-6 && (
+                    {selectedItem && pcsDelta !== 0 && !hasQtyChange && (
+                      <div style={{ background: INV_MODAL.cardBg, border: `1px solid ${INV_MODAL.cardBorder}`, borderRadius: '0.45rem', padding: '0.6rem 0.75rem', fontSize: '0.78rem', color: C.ink }}>
+                        <strong>PCS:</strong> {curPcs} → {parsedPcs}{' '}
+                        <span style={{ color: pcsDelta > 0 ? '#15803D' : '#B91C1C', fontWeight: 700 }}>
+                          ({pcsDelta > 0 ? '+' : ''}{pcsDelta})
+                        </span>
+                        <span style={{ color: '#64748B' }}> · no ledger posting</span>
+                      </div>
+                    )}
+                    {selectedItem && hasQtyChange && (
                       <div style={{ background: INV_MODAL.cardBg, border: `1px solid ${INV_MODAL.cardBorder}`, borderRadius: '0.45rem', padding: '0.6rem 0.75rem', fontSize: '0.78rem', color: C.ink }}>
                         <div>
                           <strong>Change:</strong>{' '}
@@ -1693,6 +1736,14 @@ export default function ERPInventoryTab({
                               ({pureDelta > 0 ? '+' : ''}{pureDelta.toLocaleString(undefined, { maximumFractionDigits: 4 })})
                             </span>
                             <span style={{ color: '#64748B' }}> · purity {purity.toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+                          </div>
+                        )}
+                        {pcsDelta !== 0 && (
+                          <div style={{ marginTop: '0.25rem' }}>
+                            <strong>PCS:</strong> {curPcs} → {parsedPcs}{' '}
+                            <span style={{ color: pcsDelta > 0 ? '#15803D' : '#B91C1C', fontWeight: 700 }}>
+                              ({pcsDelta > 0 ? '+' : ''}{pcsDelta})
+                            </span>
                           </div>
                         )}
                         <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.2rem' }}>
@@ -1724,8 +1775,8 @@ export default function ERPInventoryTab({
                     </button>
                     <button
                       type="submit"
-                      disabled={adjustSaving || !selectedItem || !Number.isFinite(parsedTarget) || Math.abs(delta) < 1e-6}
-                      style={{ padding: '0.55rem 1.1rem', background: INV_MODAL.primaryBg, color: INV_MODAL.primaryFg, border: 'none', borderRadius: '0.45rem', cursor: adjustSaving ? 'wait' : 'pointer', fontWeight: 700, fontSize: '0.82rem', opacity: (adjustSaving || !selectedItem || Math.abs(delta) < 1e-6) ? 0.6 : 1 }}
+                      disabled={adjustSaving || !selectedItem || !Number.isFinite(parsedTarget) || !pcsValid || !hasChange}
+                      style={{ padding: '0.55rem 1.1rem', background: INV_MODAL.primaryBg, color: INV_MODAL.primaryFg, border: 'none', borderRadius: '0.45rem', cursor: adjustSaving ? 'wait' : 'pointer', fontWeight: 700, fontSize: '0.82rem', opacity: (adjustSaving || !selectedItem || !pcsValid || !hasChange) ? 0.6 : 1 }}
                     >
                       {adjustSaving ? 'Posting…' : 'Post Adjustment'}
                     </button>
