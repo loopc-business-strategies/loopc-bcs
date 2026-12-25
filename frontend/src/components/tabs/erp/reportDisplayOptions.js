@@ -265,6 +265,70 @@ export function buildBalanceSheetInventoryAssets(inventoryStock = [], {
     })
 }
 
+function signedSheetBalance(row = {}) {
+  const amount = Math.abs(Number(row.balanceExact ?? row.balance ?? 0))
+  return String(row.direction || 'Dr').toLowerCase().startsWith('c') ? -amount : amount
+}
+
+function withSignedSheetBalance(row, signed) {
+  const rounded = roundTrialMoney(signed)
+  return {
+    ...row,
+    balance: Math.abs(rounded),
+    balanceExact: Math.abs(rounded),
+    direction: rounded < 0 ? 'Cr' : 'Dr',
+  }
+}
+
+/**
+ * Apply metal revaluation (grams × chosen price, from priced Trial Balance rows) to
+ * Balance Sheet asset/liability rows so each account shows net equity, plus available
+ * stock, and add one unposted equity line so Assets = Liabilities + Equity still holds.
+ */
+export function applyBalanceSheetMetalNets({
+  assets = [],
+  liabilities = [],
+  equity = [],
+  pricedTrialRows = [],
+  inventoryAssets = [],
+} = {}) {
+  const revaluationByCode = new Map()
+  for (const row of pricedTrialRows || []) {
+    if (!row?.metalPriced) continue
+    const code = String(row.accountCode || '').trim()
+    if (!code) continue
+    revaluationByCode.set(code, Number(row.metalRevaluation || 0))
+  }
+  let offset = 0
+  const adjust = (row) => {
+    const reval = revaluationByCode.get(String(row?.accountCode || '').trim())
+    if (!reval) return row
+    offset += reval
+    return { ...withSignedSheetBalance(row, signedSheetBalance(row) + reval), metalRevaluation: reval }
+  }
+  const pricedAssets = (assets || []).map(adjust)
+  const pricedLiabilities = (liabilities || []).map(adjust)
+  for (const row of inventoryAssets || []) offset += signedSheetBalance(row)
+  const equityRows = [...(equity || [])]
+  const rounded = roundTrialMoney(offset)
+  if (Math.abs(rounded) >= 0.01) {
+    equityRows.push({
+      accountCode: '',
+      accountName: 'Stock & metal revaluation (at chosen price, unposted)',
+      balance: Math.abs(rounded),
+      balanceExact: Math.abs(rounded),
+      direction: rounded >= 0 ? 'Cr' : 'Dr',
+      unposted: true,
+    })
+  }
+  return {
+    assets: [...pricedAssets, ...(inventoryAssets || [])],
+    liabilities: pricedLiabilities,
+    equity: equityRows,
+    revaluationTotal: rounded,
+  }
+}
+
 /**
  * Build Trial Balance Asset rows for available inventory stock by category,
  * valued from pure weight × chosen price (live or manual). Unposted so book Dr/Cr stay balanced.

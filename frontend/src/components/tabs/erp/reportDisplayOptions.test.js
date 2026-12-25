@@ -10,6 +10,7 @@ import {
   buildManualClosingStockRow,
   resolveTrialClosingStockRow,
   applyTrialMetalPriceNets,
+  applyBalanceSheetMetalNets,
   metalMarketNetFromTrialRow,
   resolveTrialMetalPricePerGram,
   buildManualGoldClosingStockRow,
@@ -217,6 +218,30 @@ describe('report display options', () => {
     expect(manualRows[0].net).toBe(Math.round((1925.59 + manualReval) * 100) / 100)
 
     expect(applyTrialMetalPriceNets([amasta], { calculateClosingStock: false, useLiveClosingPrice: true })).toEqual([amasta])
+  })
+
+  it('prices balance sheet metal accounts and keeps assets = liabilities + equity', () => {
+    const signed = (row) => (String(row.direction).startsWith('C') ? -row.balance : row.balance)
+    const result = applyBalanceSheetMetalNets({
+      assets: [
+        { accountCode: '1000', accountName: 'Bank', balance: 100, direction: 'Dr' },
+        { accountCode: '1324', accountName: 'AMASTA (Debtor)', balance: 50, direction: 'Dr' },
+      ],
+      liabilities: [{ accountCode: '1301', accountName: 'MODERN (Debtor)', balance: 300, direction: 'Cr' }],
+      equity: [{ accountCode: 'RETAINED', accountName: 'Current Period Earnings', balance: 150, direction: 'Dr' }],
+      pricedTrialRows: [
+        { accountCode: '1324', metalPriced: true, metalRevaluation: -20 },
+        { accountCode: '1301', metalPriced: true, metalRevaluation: 120 },
+        { accountCode: '5500', metalPriced: true, metalRevaluation: 30 },
+      ],
+      inventoryAssets: [{ accountCode: 'XAU', accountName: 'Gold (10.000 g pure)', balance: 80, direction: 'Dr', isInventoryStock: true }],
+    })
+    expect(result.assets.find((row) => row.accountCode === '1324')).toMatchObject({ balance: 30, direction: 'Dr' })
+    expect(result.liabilities[0]).toMatchObject({ balance: 180, direction: 'Cr' })
+    expect(result.revaluationTotal).toBe(180)
+    const assets = result.assets.reduce((sum, row) => sum + signed(row), 0)
+    const others = [...result.liabilities, ...result.equity].reduce((sum, row) => sum + signed(row), 0)
+    expect(Math.round((assets + others) * 100) / 100).toBe(0)
   })
 
   it('keeps one trial group from the account name', () => {

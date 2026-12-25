@@ -19,6 +19,7 @@ import {
   applyTrialMetalPriceNets,
   buildBalanceSheetInventoryAssets,
   buildTrialInventoryStockRows,
+  applyBalanceSheetMetalNets,
   filterTrialMetalGramOptions,
   filterTrialRowsByGroup,
   formatReportGrams,
@@ -299,22 +300,25 @@ export default function ERPReportsTab({
       priceOz: reportDisplay.closingStockPriceOz,
     },
   )
-  const balanceSheetAssetsWithStock = [
-    ...(reports.balanceSheet?.assets || []),
-    ...balanceSheetInventoryAssets,
-  ]
-  const balanceSheetCurrencyModel = buildCurrencyBalanceSheetModel({
-    assets: balanceSheetAssetsWithStock,
+  const pricedBalanceSheet = applyBalanceSheetMetalNets({
+    assets: reports.balanceSheet?.assets || [],
     liabilities: reports.balanceSheet?.liabilities || [],
     equity: reports.balanceSheet?.equity || [],
+    pricedTrialRows: reportDisplay.calculateClosingStock ? pricedPostedRows : [],
+    inventoryAssets: balanceSheetInventoryAssets,
+  })
+  const balanceSheetCurrencyModel = buildCurrencyBalanceSheetModel({
+    assets: pricedBalanceSheet.assets,
+    liabilities: pricedBalanceSheet.liabilities,
+    equity: pricedBalanceSheet.equity,
     convert: convertAmount,
     baseCurrency: baseCurrencyCode,
     displayCurrency,
   })
   const balanceSheetMetaByKey = currencyRowMetaMap([
-    ...balanceSheetAssetsWithStock,
-    ...(reports.balanceSheet?.liabilities || []),
-    ...(reports.balanceSheet?.equity || []),
+    ...pricedBalanceSheet.assets,
+    ...pricedBalanceSheet.liabilities,
+    ...pricedBalanceSheet.equity,
   ])
   const dayBookEntries = reports.dayBook?.entries || []
   const dayBookShown = dayBookEntries.slice(0, DAY_BOOK_UI_ROW_CAP)

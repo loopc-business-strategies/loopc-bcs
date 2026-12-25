@@ -530,6 +530,14 @@ export function buildCurrencyBalanceSheetModel({
   const funds = addSheetTotals(longTerm, equityTotals)
   push(['Sub Total - FUNDS EMPLOYED', '', '', '', '', '', '', ...netCells(funds.signed)], 'subtotal')
 
+  const totalAssets = addSheetTotals(currentAssets, fixed)
+  const totalLiabilities = addSheetTotals(currentLiabilities, longTerm)
+  const netWorth = addSheetTotals(totalAssets, totalLiabilities)
+  push(blankRow('SUMMARY'), 'section')
+  push(['TOTAL ASSETS', '', '', '', '', '', '', ...netCells(totalAssets.signed)], 'result')
+  push(['TOTAL LIABILITIES', '', '', '', '', '', '', ...netCells(totalLiabilities.signed)], 'result')
+  push(['NET WORTH (ASSETS − LIABILITIES)', '', '', '', '', '', '', ...netCells(netWorth.signed)], 'result')
+
   push([
     'Gross Total',
     '',
