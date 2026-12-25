@@ -96,7 +96,7 @@ async function applyCatalogOnHandQuantities({ InventoryItem, StockMovement, prod
  * Catalog product PCS is the signed sum of posted metal voucher line PCS
  * (purchase/receipt +, sale/payment −, product transfer by transferSide).
  */
-async function applyCatalogOnHandPcs({ InventoryItem, Transaction, StockMovement, products }) {
+async function applyCatalogOnHandPcs({ InventoryItem, Transaction, products }) {
   const list = Array.isArray(products) ? products : []
   const catalog = list.filter((product) => isCatalogInventoryProduct(product?.category))
   if (!catalog.length || !Transaction || !InventoryItem) return list
@@ -140,23 +140,6 @@ async function applyCatalogOnHandPcs({ InventoryItem, Transaction, StockMovement
       if (!product?._id) continue
       const key = String(product._id)
       pcsById.set(key, (pcsById.get(key) || 0) + delta)
-    }
-  }
-
-  if (StockMovement) {
-    const adjustRows = await StockMovement.aggregate([
-      {
-        $match: {
-          isDeleted: { $ne: true },
-          source: 'stock_adjust',
-          itemId: { $in: catalog.map((product) => product._id).filter(Boolean) },
-        },
-      },
-      { $group: { _id: '$itemId', pcs: { $sum: '$pcsChange' } } },
-    ])
-    for (const row of adjustRows) {
-      const key = String(row._id)
-      pcsById.set(key, (pcsById.get(key) || 0) + Number(row.pcs || 0))
     }
   }
 

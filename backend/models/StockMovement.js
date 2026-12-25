@@ -45,12 +45,6 @@ const stockMovementSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    /** 'stock_adjust' rows carry the only pcsChange that catalog PCS adds on top of voucher lines. */
-    source: {
-      type: String,
-      trim: true,
-      default: '',
-    },
     actorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
