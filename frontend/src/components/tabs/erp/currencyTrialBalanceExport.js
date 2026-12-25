@@ -5,7 +5,7 @@ const SECTION_DEFS = [
     groups: [
       ['CASH BALANCES', (row) => /cash/i.test(row.accountName || '') && !/bank/i.test(row.accountName || '')],
       ['BANK BALANCES', (row) => /bank/i.test(row.accountName || '')],
-      ['AVAILABLE STOCK', (row) => Boolean(row.isInventoryStock) || /\bstock\b|\binventory\b|\bvault\b|\bbullion\b/i.test(row.accountName || '')],
+      ['AVAILABLE STOCK', (row) => Boolean(row.isInventoryStock)],
       ['TRADE DEBTOR', (row) => /\(debtor\)|\bdebtor\b/i.test(row.accountName || '')],
       ['OTHER ASSETS', () => true],
     ],
@@ -466,7 +466,7 @@ export function buildCurrencyBalanceSheetModel({
 
   const cash = take(assetPool, (row) => /cash/i.test(row.accountName || '') && !/bank/i.test(row.accountName || ''))
   const bank = take(assetPool, (row) => /bank/i.test(row.accountName || ''))
-  const inventoryStock = take(assetPool, (row) => Boolean(row.isInventoryStock) || /\bstock\b|\binventory\b|\bvault\b|\bbullion\b/i.test(row.accountName || ''))
+  const inventoryStock = take(assetPool, (row) => Boolean(row.isInventoryStock))
   const debtors = take(assetPool, (row) => /\(debtor\)|\bdebtor\b/i.test(row.accountName || ''))
   const otherCurrentAssets = take(assetPool, (row) => sheetIsCurrent(row))
   const fixedAssets = assetPool.sort(compareCode)
