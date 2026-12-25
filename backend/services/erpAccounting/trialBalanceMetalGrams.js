@@ -1,5 +1,10 @@
 const { linePureWeight } = require('../../utils/metalStockVoucherTypes')
 const { buildMetalMatchers } = require('./fixingRegisterReport')
+const {
+  isUnfixedFixingType,
+  resolveDirectDealLineDisplayWeight,
+  resolveDirectDealLineMetalCode,
+} = require('./metalPositionPolicy')
 
 const METAL_TRIAL_TYPES = ['purchase', 'sale', 'metal_receipt', 'metal_payment']
 const GRAM_EPS = 0.0005
@@ -98,8 +103,21 @@ function hasMetalGrams(row = {}) {
   ))
 }
 
+function metalCodeKind(metalCode = '') {
+  const code = String(metalCode || '').trim().toUpperCase()
+  if (!code) return 'gold'
+  if (code === 'XAG' || code.includes('SILV')) return 'silver'
+  if (code === 'XPT' || code.includes('PLAT')) return 'platinum'
+  if (code === 'ALLOY' || code.includes('ALLO')) return 'alloy'
+  if (code === 'XAU' || code.includes('GOLD')) return 'gold'
+  return ''
+}
+
 /**
- * Party-account pure grams for posted purchase, sale, metal receipt, and metal payment.
+ * Party-account pure grams (metal position) for posted vouchers and confirmed direct deals.
+ * Fixed purchases/sales carry value only (no grams). Unfixed purchases/sales carry their
+ * open grams (line grams minus active fixings). Metal receipts/payments always carry grams.
+ * Direct deal fixings close grams on the customer account (buy = Cr, sell = Dr).
  * Grams before startDate sit in the opening net. Cash and other accounts stay at zero.
  */
 function accumulateTrialMetalGrams(transactions = [], {
@@ -109,15 +127,28 @@ function accumulateTrialMetalGrams(transactions = [], {
   endDate = null,
   excludeHedging = false,
   metalType = '',
+  directDeals = [],
 } = {}) {
   const totals = new Map()
   const startMs = startDate ? new Date(startDate).getTime() : null
   const endMs = endDate ? new Date(endDate).getTime() : null
   const { matchesSelectedMetal, isAllMetalSelection } = buildMetalMatchers(metalType || 'ALL')
+  const addToAccount = (accountId, kind, signed, opening, stockCode = '') => {
+    if (!signed || !kind) return
+    if (!isAllMetalSelection) {
+      const metalCode = KIND_TO_METAL_CODE[kind] || ''
+      if (!matchesSelectedMetal(metalCode, stockCode)) return
+    }
+    const bucket = totals.get(accountId) || emptyMetalGrams()
+    addSignedGrams(bucket, kind, signed, { opening })
+    totals.set(accountId, bucket)
+  }
   for (const tx of transactions) {
     const type = String(tx?.type || '').trim().toLowerCase()
     if (!METAL_TRIAL_TYPES.includes(type)) continue
     if (excludeHedging && tx?.voucherMeta?.hedge) continue
+    const isTrade = type === 'purchase' || type === 'sale'
+    if (isTrade && !isUnfixedFixingType(tx?.voucherMeta?.fixingType || tx?.metalFixStatus)) continue
     const when = tx?.date ? new Date(tx.date).getTime() : null
     if (endMs != null && when != null && when > endMs) continue
     const accountId = resolvePartyAccountId(tx, accountsById, accountsByCode)
@@ -125,16 +156,31 @@ function accumulateTrialMetalGrams(transactions = [], {
     const opening = startMs != null && when != null && when < startMs
     const lines = Array.isArray(tx?.voucherMeta?.lineItems) ? tx.voucherMeta.lineItems : []
     for (const line of lines) {
-      const kind = lineMetalKind(line)
-      const signed = signedPartyGrams(type, linePureWeight(line))
-      if (!signed || !kind) continue
-      if (!isAllMetalSelection) {
-        const metalCode = KIND_TO_METAL_CODE[kind] || ''
-        if (!matchesSelectedMetal(metalCode, line?.stockCode)) continue
+      addToAccount(accountId, lineMetalKind(line), signedPartyGrams(type, linePureWeight(line)), opening, line?.stockCode)
+    }
+    if (isTrade) {
+      const fixings = Array.isArray(tx?.voucherMeta?.fixings) ? tx.voucherMeta.fixings : []
+      for (const fixing of fixings) {
+        if (!fixing || fixing.isDeleted === true) continue
+        const fixedGrams = Number(fixing.pureWeight || 0)
+        if (!(fixedGrams > 0)) continue
+        addToAccount(accountId, metalCodeKind(fixing.metalCode), -signedPartyGrams(type, fixedGrams), opening, fixing.metalCode)
       }
-      const bucket = totals.get(accountId) || emptyMetalGrams()
-      addSignedGrams(bucket, kind, signed, { opening })
-      totals.set(accountId, bucket)
+    }
+  }
+  for (const deal of directDeals) {
+    if (String(deal?.status || '').toLowerCase() !== 'confirmed') continue
+    const dealDate = deal?.date || deal?.dealDate || deal?.createdAt
+    const when = dealDate ? new Date(dealDate).getTime() : null
+    if (endMs != null && when != null && when > endMs) continue
+    const opening = startMs != null && when != null && when < startMs
+    const lines = Array.isArray(deal?.lineItems) ? deal.lineItems : []
+    for (const line of lines) {
+      const code = String(line?.customerCode || '').trim()
+      const accountId = (code && accountsByCode.get(code)) || ''
+      if (!accountId) continue
+      const metalCode = resolveDirectDealLineMetalCode(line)
+      addToAccount(accountId, metalCodeKind(metalCode), resolveDirectDealLineDisplayWeight(line), opening, metalCode)
     }
   }
   return totals

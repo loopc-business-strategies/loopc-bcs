@@ -12,12 +12,13 @@ describe('trial balance metal grams', () => {
   ])
   const accountsByCode = new Map([['1319', 'party-1']])
 
-  test('debits a sale and credits a purchase on the party, split by metal', () => {
+  test('debits an unfixed sale and credits an unfixed purchase on the party, split by metal', () => {
     const totals = accumulateTrialMetalGrams([
       {
         type: 'sale',
         date: '2026-10-11T00:00:00.000Z',
         voucherMeta: {
+          fixingType: 'non-fixing',
           partyAccountId: 'party-1',
           lineItems: [{ stockCode: 'GOLD', pureWeight: 10 }],
         },
@@ -26,6 +27,7 @@ describe('trial balance metal grams', () => {
         type: 'purchase',
         date: '2026-10-11T00:00:00.000Z',
         voucherMeta: {
+          fixingType: 'non-fixing',
           partyCode: '1319',
           lineItems: [{ stockCode: 'SILVER BAR', pureWeight: 4 }],
         },
@@ -47,6 +49,67 @@ describe('trial balance metal grams', () => {
     expect(party.silverNet).toBe(-4)
     expect(totals.has('cash-1')).toBe(false)
     expect(hasMetalGrams(party)).toBe(true)
+  })
+
+  test('fixed purchases and sales carry value only, no metal position', () => {
+    const totals = accumulateTrialMetalGrams([
+      {
+        type: 'purchase',
+        date: '2026-10-17T00:00:00.000Z',
+        voucherMeta: { fixingType: 'fixing', partyAccountId: 'party-1', lineItems: [{ stockCode: 'GOLD', pureWeight: 200 }] },
+      },
+      {
+        type: 'sale',
+        date: '2026-10-18T00:00:00.000Z',
+        voucherMeta: { partyAccountId: 'party-1', lineItems: [{ stockCode: 'GOLD', pureWeight: 50 }] },
+      },
+    ], { accountsById, accountsByCode })
+    expect(totals.has('party-1')).toBe(false)
+  })
+
+  test('unfixed voucher grams are reduced by active fixings', () => {
+    const totals = accumulateTrialMetalGrams([
+      {
+        type: 'purchase',
+        date: '2026-11-19T00:00:00.000Z',
+        voucherMeta: {
+          fixingType: 'non-fixing',
+          partyAccountId: 'party-1',
+          lineItems: [{ stockCode: 'GOLD', pureWeight: 1000 }],
+          fixings: [
+            { metalCode: 'XAU', pureWeight: 400 },
+            { metalCode: 'XAU', pureWeight: 100, isDeleted: true },
+          ],
+        },
+      },
+    ], { accountsById, accountsByCode })
+    expect(presentMetalGrams(totals.get('party-1')).goldNet).toBe(-600)
+  })
+
+  test('confirmed direct deal fixings close grams on the customer account', () => {
+    const totals = accumulateTrialMetalGrams([
+      {
+        type: 'sale',
+        date: '2026-12-22T00:00:00.000Z',
+        voucherMeta: {
+          fixingType: 'non-fixing',
+          partyAccountId: 'party-1',
+          lineItems: [
+            { stockCode: 'GOLD', pureWeight: 126.637 },
+            { stockCode: 'GOLD', pureWeight: 1921.466 },
+          ],
+        },
+      },
+    ], {
+      accountsById,
+      accountsByCode,
+      directDeals: [
+        { status: 'confirmed', date: '2026-11-17', lineItems: [{ customerCode: '1319', direction: 'buy', metal: 'XAU', qty: 999.9, stockCode: 'GRAM' }] },
+        { status: 'confirmed', date: '2026-11-27', lineItems: [{ customerCode: '1319', direction: 'buy', metal: 'XAU', qty: 999.9, stockCode: 'GRAM' }] },
+        { status: 'cancelled', date: '2026-11-28', lineItems: [{ customerCode: '1319', direction: 'buy', metal: 'XAU', qty: 500, stockCode: 'GRAM' }] },
+      ],
+    })
+    expect(presentMetalGrams(totals.get('party-1')).goldNet).toBeCloseTo(48.303, 3)
   })
 
   test('puts grams before the start date into the net only', () => {
@@ -76,6 +139,7 @@ describe('trial balance metal grams', () => {
       type: 'purchase',
       date: '2026-10-11T00:00:00.000Z',
       voucherMeta: {
+        fixingType: 'non-fixing',
         partyAccountId: 'party-1',
         hedge: true,
         lineItems: [{ stockCode: 'GOLD', pureWeight: 10 }],
@@ -93,6 +157,7 @@ describe('trial balance metal grams', () => {
         type: 'sale',
         date: '2026-10-11T00:00:00.000Z',
         voucherMeta: {
+          fixingType: 'non-fixing',
           partyAccountId: 'party-1',
           lineItems: [
             { stockCode: 'GOLD', pureWeight: 10 },
@@ -118,6 +183,7 @@ describe('trial balance metal grams', () => {
         type: 'sale',
         date: '2026-10-11T00:00:00.000Z',
         voucherMeta: {
+          fixingType: 'non-fixing',
           partyAccountId: 'party-1',
           lineItems: [
             { stockCode: 'PLAT', pureWeight: 3 },

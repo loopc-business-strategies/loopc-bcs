@@ -167,7 +167,7 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       sortBy,
       sortDir,
       minAbsolute,
-      'metal-grams',
+      'metal-grams-v2-position',
       showClosed ? 'closed' : 'active',
       skipHedgedGrams ? 'exclude-hedge' : 'include-hedge',
       selectedMetalType || 'ALL',
@@ -247,7 +247,12 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       status: 'posted',
       type: { $in: ['purchase', 'sale', 'metal_receipt', 'metal_payment'] },
       ...(dateQuery?.$lte ? { date: { $lte: dateQuery.$lte } } : {}),
-    }).select('type date voucherMeta.hedge voucherMeta.partyAccountId voucherMeta.partyCode voucherMeta.lineItems.pureWeight voucherMeta.lineItems.grossWeight voucherMeta.lineItems.purity voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration').lean()
+    }).select('type date metalFixStatus voucherMeta.fixingType voucherMeta.fixings voucherMeta.hedge voucherMeta.partyAccountId voucherMeta.partyCode voucherMeta.lineItems.pureWeight voucherMeta.lineItems.grossWeight voucherMeta.lineItems.purity voucherMeta.lineItems.stockCode voucherMeta.lineItems.productType voucherMeta.lineItems.narration').lean()
+    const directDeals = DirectDeal
+      ? await DirectDeal.find({ status: 'confirmed', isDeleted: { $ne: true } })
+        .select('status date dealDate createdAt lineItems.customerCode lineItems.direction lineItems.metal lineItems.qty lineItems.stockCode')
+        .lean()
+      : []
     const accountsByCode = new Map(accountDocs.map((acc) => [String(acc.accountCode || '').trim(), String(acc._id)]))
     const metalByAccount = accumulateTrialMetalGrams(metalTxs, {
       accountsById: accountById,
@@ -256,6 +261,7 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       endDate: dateQuery?.$lte || null,
       excludeHedging: skipHedgedGrams,
       metalType: selectedMetalType,
+      directDeals,
     })
     const metalForAccount = (accountId) => presentMetalGrams(metalByAccount.get(String(accountId)) || {})
 

@@ -500,8 +500,12 @@ describe('ERP accounting transactions workflow', () => {
     expect(postRes.status).toBe(200)
     expect(postRes.body.transaction.status).toBe('posted')
 
+    // Fixed metal purchases post straight to 5101 Cost Of Goods Sold, not the stock account.
+    const cogsAccount = await ChartOfAccount.findOne({ accountCode: '5101' })
+    expect(cogsAccount).toBeTruthy()
     const savedTx = await Transaction.findById(createRes.body.transaction._id)
-    expect(String(savedTx.debitAccountId)).toBe(String(inventoryAccount._id))
+    expect(String(savedTx.debitAccountId)).toBe(String(cogsAccount._id))
+    expect(String(savedTx.debitAccountId)).not.toBe(String(inventoryAccount._id))
     expect(String(savedTx.creditAccountId)).toBe(String(payableAccount._id))
 
     const updatedItem = await InventoryItem.findById(item._id)
@@ -515,7 +519,7 @@ describe('ERP accounting transactions workflow', () => {
     const ledgers = await Ledger.find({ referenceId: createRes.body.transaction._id })
     expect(ledgers).toHaveLength(1)
     expect(ledgers[0].referenceType).toBe('purchase')
-    expect(String(ledgers[0].debitAccountId)).toBe(String(inventoryAccount._id))
+    expect(String(ledgers[0].debitAccountId)).toBe(String(cogsAccount._id))
     expect(String(ledgers[0].creditAccountId)).toBe(String(payableAccount._id))
   })
 
@@ -1254,7 +1258,8 @@ describe('ERP accounting transactions workflow', () => {
     const main = await Ledger.findOne({ referenceType: 'purchase', referenceId: txId, isDeleted: { $ne: true } })
     expect(main).toBeTruthy()
     expect(String(main.creditAccountId)).toBe(String(partyPayable._id))
-    expect(String(main.debitAccountId)).toBe(String(inventoryAccount._id))
+    const cogsAccount = await ChartOfAccount.findOne({ accountCode: '5101' })
+    expect(String(main.debitAccountId)).toBe(String(cogsAccount._id))
 
     const vatInput = await Ledger.findOne({ referenceType: 'vat_input', referenceId: txId, isDeleted: { $ne: true } })
     expect(vatInput).toBeTruthy()
