@@ -3280,7 +3280,6 @@ async function transferVaultMixToFinishedJewelry({
 
   // 2. Deduct from source alloy/WIP InventoryItem (if linked and different from target)
   let sourceItem = null
-  let transferValue = 0
   const sameProductReturn = Boolean(
     job.finishedProductId && String(job.finishedProductId) === String(targetItem._id),
   )
@@ -3390,8 +3389,8 @@ async function transferVaultMixToFinishedJewelry({
     : transferGross
   const metalTransferVocNo = `MT-${code}-${String(now.getTime()).slice(-4)}`
   let metalTransferId = ''
-  let ledgerPosted = false
-  let accountingWarning = ''
+  const ledgerPosted = false
+  const accountingWarning = ''
   // 4a. Pure metal movement: Vault -> Finished Jewelry never posts a USD Ledger JV.
   // Metal weight moves via StockMovements + Metal Transfer voucher (amount 0).
   // From/To account labels on the voucher only (amount 0, no Ledger rows).
