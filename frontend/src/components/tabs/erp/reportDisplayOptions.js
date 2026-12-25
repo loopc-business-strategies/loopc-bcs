@@ -261,6 +261,36 @@ export function buildBalanceSheetInventoryAssets(inventoryStock = [], {
     })
 }
 
+/**
+ * Build Trial Balance Asset rows for available inventory stock by category,
+ * valued from pure weight × chosen price (live or manual). Unposted so book Dr/Cr stay balanced.
+ */
+export function buildTrialInventoryStockRows(inventoryStock = [], priceOptions = {}) {
+  const assetRows = buildBalanceSheetInventoryAssets(inventoryStock, priceOptions)
+  return assetRows.map((row) => ({
+    accountCode: row.accountCode,
+    accountName: row.accountName,
+    accountType: 'Asset',
+    debit: 0,
+    credit: 0,
+    net: row.balance,
+    goldDebit: 0,
+    goldCredit: 0,
+    goldNet: row.metal === 'gold' ? row.pureGrams : 0,
+    silverDebit: 0,
+    silverCredit: 0,
+    silverNet: row.metal === 'silver' ? row.pureGrams : 0,
+    platinumDebit: 0,
+    platinumCredit: 0,
+    platinumNet: row.metal === 'platinum' ? row.pureGrams : 0,
+    alloyDebit: 0,
+    alloyCredit: 0,
+    alloyNet: row.metal === 'alloy' ? row.pureGrams : 0,
+    isInventoryStock: true,
+    unposted: true,
+  }))
+}
+
 export function reportAccountGroup(row = {}) {
   if (row?.unposted) return ''
   const name = String(row?.accountName || '')

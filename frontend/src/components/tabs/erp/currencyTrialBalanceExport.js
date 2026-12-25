@@ -5,6 +5,7 @@ const SECTION_DEFS = [
     groups: [
       ['CASH BALANCES', (row) => /cash/i.test(row.accountName || '') && !/bank/i.test(row.accountName || '')],
       ['BANK BALANCES', (row) => /bank/i.test(row.accountName || '')],
+      ['AVAILABLE STOCK', (row) => Boolean(row.isInventoryStock) || /\bstock\b|\binventory\b|\bvault\b|\bbullion\b/i.test(row.accountName || '')],
       ['TRADE DEBTOR', (row) => /\(debtor\)|\bdebtor\b/i.test(row.accountName || '')],
       ['OTHER ASSETS', () => true],
     ],

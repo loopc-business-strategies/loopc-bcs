@@ -18,6 +18,7 @@ import {
   resolveTrialClosingStockRow,
   applyTrialMetalPriceNets,
   buildBalanceSheetInventoryAssets,
+  buildTrialInventoryStockRows,
   filterTrialMetalGramOptions,
   filterTrialRowsByGroup,
   formatReportGrams,
@@ -197,8 +198,24 @@ export default function ERPReportsTab({
     metalCode: reportDisplay.closingStockMetalCode,
     priceOz: reportDisplay.closingStockPriceOz,
   })
+  const baseTrialRows = reportDisplay.calculateClosingStock
+    ? pricedPostedRows
+    : (reports.trialBalance?.trialBalance || [])
+  const existingTrialCodes = new Set(baseTrialRows.map((row) => String(row?.accountCode || '').trim()).filter(Boolean))
+  const trialInventoryStockRows = buildTrialInventoryStockRows(
+    reports.balanceSheet?.inventoryStock || [],
+    {
+      useLiveClosingPrice: !(reportDisplay.calculateClosingStock && reportDisplay.useLiveClosingPrice === false),
+      revaluation: closingStockSource,
+      livePrices: { gold: goldPriceUSD, silver: silverPriceUSD },
+      metalCode: reportDisplay.closingStockMetalCode,
+      priceOz: reportDisplay.closingStockPriceOz,
+    },
+  ).filter((row) => !row.accountCode || !existingTrialCodes.has(row.accountCode))
   const trialSourceRows = filterTrialRowsByGroup(
-    closingStockRow ? [...pricedPostedRows, closingStockRow] : (reportDisplay.calculateClosingStock ? pricedPostedRows : (reports.trialBalance?.trialBalance || [])),
+    closingStockRow
+      ? [...baseTrialRows, ...trialInventoryStockRows, closingStockRow]
+      : [...baseTrialRows, ...trialInventoryStockRows],
     reportDisplay.selectedGroup,
   )
   const reportsForExport = (closingStockRow || reportDisplay.selectedGroup)
