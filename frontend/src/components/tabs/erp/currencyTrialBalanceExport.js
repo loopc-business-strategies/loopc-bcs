@@ -452,11 +452,22 @@ export function buildCurrencyBalanceSheetModel({
     return totals
   }
 
+  const sheetTotalRow = (label, totals) => [
+    label,
+    '',
+    '',
+    '',
+    '',
+    formatTrialMoneyCell(totals.amountDebit),
+    formatTrialMoneyCell(totals.amountCredit),
+    ...netCells(totals.signed),
+  ]
+
   const writeGroup = (title, rows) => {
     if (!rows.length) return emptySheetTotals()
     push(blankRow(title), 'group')
     const totals = writeAccounts(rows)
-    push([`Sub Total - ${title}`, '', '', '', '', '', '', ...netCells(totals.signed)], 'subtotal')
+    push(sheetTotalRow(`Sub Total - ${title}`, totals), 'subtotal')
     return totals
   }
 
@@ -492,15 +503,15 @@ export function buildCurrencyBalanceSheetModel({
       push(blankRow('CURRENT ACCOUNTS'), 'group')
       const bankTotals = writeAccounts(bank)
       currentAssets = addSheetTotals(currentAssets, bankTotals)
-      push(['Sub Total - BANK BALANCES', '', '', '', '', '', '', ...netCells(bankTotals.signed)], 'subtotal')
+      push(sheetTotalRow('Sub Total - BANK BALANCES', bankTotals), 'subtotal')
     }
-    push(['Sub Total - CASH & BANK BALANCES', '', '', '', '', '', '', ...netCells(currentAssets.signed)], 'subtotal')
+    push(sheetTotalRow('Sub Total - CASH & BANK BALANCES', currentAssets), 'subtotal')
   }
   currentAssets = addSheetTotals(currentAssets, writeGroup('AVAILABLE STOCK', inventoryStock))
   currentAssets = addSheetTotals(currentAssets, writeGroup('TRADE DEBTOR', debtors))
   currentAssets = addSheetTotals(currentAssets, writeGroup('OTHER CURRENT ASSETS', otherCurrentAssets))
   if (hasCurrentAssets) {
-    push(['Sub Total - CURRENT ASSETS', '', '', '', '', '', '', ...netCells(currentAssets.signed)], 'subtotal')
+    push(sheetTotalRow('Sub Total - CURRENT ASSETS', currentAssets), 'subtotal')
   }
 
   if (hasCurrentLiabilities) push(blankRow('CURRENT LIABILITIES'), 'section')
@@ -509,34 +520,34 @@ export function buildCurrencyBalanceSheetModel({
   currentLiabilities = addSheetTotals(currentLiabilities, writeGroup('TRADE CREDITOR', creditors))
   currentLiabilities = addSheetTotals(currentLiabilities, writeGroup('OTHER CURRENT LIABILITIES', otherCurrentLiabilities))
   if (hasCurrentLiabilities) {
-    push(['Sub Total - CURRENT LIABILITIES', '', '', '', '', '', '', ...netCells(currentLiabilities.signed)], 'subtotal')
+    push(sheetTotalRow('Sub Total - CURRENT LIABILITIES', currentLiabilities), 'subtotal')
   }
 
   const netCurrent = addSheetTotals(currentAssets, currentLiabilities)
   if (hasCurrentAssets || hasCurrentLiabilities) {
-    push(['NET CURRENT ASSETS', '', '', '', '', '', '', ...netCells(netCurrent.signed)], 'result')
+    push(sheetTotalRow('NET CURRENT ASSETS', netCurrent), 'result')
   }
 
   const fixed = writeGroup('FIXED ASSETS', fixedAssets)
   const totalNetAssets = addSheetTotals(netCurrent, fixed)
-  push(['TOTAL NET ASSETS', '', '', '', '', '', '', ...netCells(totalNetAssets.signed)], 'result')
+  push(sheetTotalRow('TOTAL NET ASSETS', totalNetAssets), 'result')
 
   const longTerm = writeGroup('LONG TERM LIABILITIES', longTermLiabilities)
   push(blankRow('EQUITY'), 'section')
   const equityTotals = equityPool.length ? writeAccounts(equityPool) : emptySheetTotals()
   if (equityPool.length) {
-    push(['Sub Total - EQUITY', '', '', '', '', '', '', ...netCells(equityTotals.signed)], 'subtotal')
+    push(sheetTotalRow('Sub Total - EQUITY', equityTotals), 'subtotal')
   }
   const funds = addSheetTotals(longTerm, equityTotals)
-  push(['Sub Total - FUNDS EMPLOYED', '', '', '', '', '', '', ...netCells(funds.signed)], 'subtotal')
+  push(sheetTotalRow('Sub Total - FUNDS EMPLOYED', funds), 'subtotal')
 
   const totalAssets = addSheetTotals(currentAssets, fixed)
   const totalLiabilities = addSheetTotals(currentLiabilities, longTerm)
   const netWorth = addSheetTotals(totalAssets, totalLiabilities)
   push(blankRow('SUMMARY'), 'section')
-  push(['TOTAL ASSETS', '', '', '', '', '', '', ...netCells(totalAssets.signed)], 'result')
-  push(['TOTAL LIABILITIES', '', '', '', '', '', '', ...netCells(totalLiabilities.signed)], 'result')
-  push(['NET WORTH (ASSETS − LIABILITIES)', '', '', '', '', '', '', ...netCells(netWorth.signed)], 'result')
+  push(sheetTotalRow('TOTAL ASSETS', totalAssets), 'result')
+  push(sheetTotalRow('TOTAL LIABILITIES', totalLiabilities), 'result')
+  push(sheetTotalRow('NET WORTH (ASSETS − LIABILITIES)', netWorth), 'result')
 
   push([
     'Gross Total',
