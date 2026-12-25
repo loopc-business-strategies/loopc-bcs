@@ -197,7 +197,13 @@ describe('report display options', () => {
       useLiveClosingPrice: true,
       revaluation: { metals: [{ metal: 'gold', pricePerGram: 80 }] },
     })
-    expect(liveRows[0]).toMatchObject({ bookNet: 1925.59, net: -80003.2, metalPriced: true, debit: 126125.58 })
+    expect(liveRows[0]).toMatchObject({
+      bookNet: 1925.59,
+      metalRevaluation: -80003.2,
+      net: -78077.61,
+      metalPriced: true,
+      debit: 126125.58,
+    })
     expect(liveRows[1].net).toBe(100)
 
     const manualRows = applyTrialMetalPriceNets([amasta], {
@@ -206,7 +212,9 @@ describe('report display options', () => {
       metalCode: 'XAU',
       priceOz: 3100,
     })
-    expect(manualRows[0].net).toBe(Math.round((-1000.04 / 31.1034768) * 3100 * 100) / 100)
+    const manualReval = Math.round((-1000.04 / 31.1034768) * 3100 * 100) / 100
+    expect(manualRows[0].metalRevaluation).toBe(manualReval)
+    expect(manualRows[0].net).toBe(Math.round((1925.59 + manualReval) * 100) / 100)
 
     expect(applyTrialMetalPriceNets([amasta], { calculateClosingStock: false, useLiveClosingPrice: true })).toEqual([amasta])
   })

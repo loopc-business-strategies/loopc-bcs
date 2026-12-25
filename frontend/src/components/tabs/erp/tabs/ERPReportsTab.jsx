@@ -665,8 +665,8 @@ export default function ERPReportsTab({
                   {closingStockSource?.omitted
                     ? 'A period that has already ended stays on the posted books, so closing stock is left off.'
                     : reportDisplay.useLiveClosingPrice !== false
-                      ? `Metal account Nets and Closing stock use live system price${closingStockSource?.priceSource ? ` (${closingStockSource.priceSource})` : ''}. Debit/credit stay book; Closing stock is not posted.`
-                      : `Metal account Nets and Closing stock use ${reportDisplay.closingStockLabel || 'stock'} at ${formatClosingStockPrice(reportDisplay.closingStockPriceOz || 0)} USD/oz (manual). Debit/credit stay book; Closing stock is not posted.`}
+                      ? `Metal account Nets show net equity (book balance + metal revaluation) using live system price${closingStockSource?.priceSource ? ` (${closingStockSource.priceSource})` : ''}. Debit/credit stay book; Closing stock is not posted.`
+                      : `Metal account Nets show net equity (book balance + metal revaluation) using ${reportDisplay.closingStockLabel || 'stock'} at ${formatClosingStockPrice(reportDisplay.closingStockPriceOz || 0)} USD/oz (manual). Debit/credit stay book; Closing stock is not posted.`}
                 </p>
               )}
             </div>

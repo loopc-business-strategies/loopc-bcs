@@ -184,8 +184,9 @@ export function metalMarketNetFromTrialRow(row = {}, pricesByMetal = {}) {
 }
 
 /**
- * When Calculate Closing Stock + live/manual price is on, replace Net on metal-bearing
- * posted rows with grams × price. Debit/credit stay book so TB totals stay balanced.
+ * When Calculate Closing Stock + live/manual price is on, set Net on metal-bearing
+ * posted rows to net equity (book balance + grams × price). Debit/credit stay book
+ * so TB totals stay balanced.
  */
 export function applyTrialMetalPriceNets(rows = [], {
   calculateClosingStock = false,
@@ -208,10 +209,12 @@ export function applyTrialMetalPriceNets(rows = [], {
     if (!row || row.unposted) return row
     const marketNet = metalMarketNetFromTrialRow(row, prices)
     if (marketNet == null) return row
+    const bookNet = Number(row.net || 0)
     return {
       ...row,
-      bookNet: Number(row.net || 0),
-      net: marketNet,
+      bookNet,
+      metalRevaluation: marketNet,
+      net: roundTrialMoney(bookNet + marketNet),
       metalPriced: true,
     }
   })
