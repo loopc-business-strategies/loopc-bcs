@@ -216,7 +216,7 @@ export async function generatePayslipPdf(payslip, tenant) {
     // 2× display pixels for sharper embed when source is larger than this.
     const embedPxW = Math.round(logoW * 2)
     const embedPxH = Math.round(logoH * 2)
-    let logoAsset = await loadTransparentPayslipLogo('/logos/loopc-payslip-logo.png', embedPxW, embedPxH)
+    let logoAsset = await loadTransparentPayslipLogo('/logos/loopc-logo-ink.png', embedPxW, embedPxH)
     if (!logoAsset || !String(logoAsset).startsWith('data:image/')) {
       const fallback = branding.logoUrl || branding.logoImage || ''
       if (fallback) {

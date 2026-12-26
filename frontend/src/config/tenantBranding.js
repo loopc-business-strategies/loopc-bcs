@@ -158,12 +158,18 @@ export function applyTenantTheme(colors = {}) {
   root.style.setProperty('--grad-bar', gradBar)
   root.style.setProperty('--border-hover', `rgba(${rgb}, 0.5)`)
 
+  const previousShell = root.getAttribute('data-shell')
+  if (c.shell) root.setAttribute('data-shell', String(c.shell))
+  else root.removeAttribute('data-shell')
+
   return () => {
     for (const key of keys) {
       const prev = previous[key]
       if (prev) root.style.setProperty(key, prev)
       else root.style.removeProperty(key)
     }
+    if (previousShell) root.setAttribute('data-shell', previousShell)
+    else root.removeAttribute('data-shell')
   }
 }
 
@@ -304,7 +310,11 @@ const defaultBranding = {
   key: 'loopc',
   displayName: 'LoopC',
   logoText: 'LC',
-  logoImage: '/logos/loopc-logo.svg',
+  logoImage: '/logos/loopc-logo.png',
+  logoImageLight: '/logos/loopc-logo-ink.png',
+  logoUrl: '/logos/loopc-logo-ink.png',
+  favicon: '/logos/loopc-icon.png',
+  appleTouchIcon: '/logos/loopc-icon.png',
   tagline: 'Business Control System',
   controlSystem: 'Business Control System',
   colors: buildPalette({
@@ -418,14 +428,40 @@ const tenantBranding = {
     key: 'loopc',
     displayName: 'LoopC',
     industry: 'software',
+    softwareShell: true,
     logoText: 'LC',
-    logoImage: '/logos/loopc-logo.svg',
-    logoUrl: '/logos/loopc-logo.svg',
+    logoImage: '/logos/loopc-logo.png',
+    logoImageLight: '/logos/loopc-logo-ink.png',
+    logoUrl: '/logos/loopc-logo-ink.png',
+    favicon: '/logos/loopc-icon.png',
+    appleTouchIcon: '/logos/loopc-icon.png',
     tagline: 'Business Control System',
     controlSystem: 'Business Control System',
     address: '',
     phone: '',
     trn: '',
+    colors: {
+      ...buildPalette({
+        brandPrimary: '#2563EB',
+        brandHover: '#1D4ED8',
+        brandLight: '#60A5FA',
+        brandDark: '#1E3A8A',
+        brandAccent: '#3B82F6',
+        brandSoftBg: '#EFF6FF',
+        brandBorder: '#BFDBFE',
+        bgTopbar: '#0B1628',
+        brandButtonHover: '#172554',
+      }),
+      shell: 'software',
+      sidebarBg: '#07111F',
+      sidebarFg: '#E8EEF8',
+      sidebarFgMuted: 'rgba(232, 238, 248, 0.62)',
+      sidebarHover: 'rgba(59, 130, 246, 0.16)',
+      sidebarActiveBg: '#1D4ED8',
+      sidebarActiveFg: '#FFFFFF',
+      sidebarBorder: 'rgba(148, 163, 184, 0.18)',
+      sidebarLogoPlate: 'transparent',
+    },
     enabledTabs: ['overview', 'chat', 'master-settings', 'admin', 'hr', 'compliance', 'finance', 'sales', 'operations', 'training', 'erp', 'procurement-plus'],
     enabledErpSubTabs: ['dashboard', 'accounts', 'mappings', 'settings', 'currencies', 'enquiry', 'customers', 'ledger', 'period-closing', 'transactions', 'reports', 'activity-log', 'vendors', 'vouchers'],
     featureFlags: {

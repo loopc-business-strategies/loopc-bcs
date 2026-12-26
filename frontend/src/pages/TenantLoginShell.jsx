@@ -103,9 +103,9 @@ export default function TenantLoginShell({
 
         <div className="mg-login__panel mg-login__panel--form">
           <form className="mg-login__card" onSubmit={onSubmit} noValidate>
-            {branding.logoImage ? (
+            {(branding.logoImageLight || branding.logoImage) ? (
               <div className="mg-login__form-logo" aria-hidden="true">
-                <img src={branding.logoImage} alt="" />
+                <img src={branding.logoImageLight || branding.logoImage} alt="" />
               </div>
             ) : null}
             <h2 className="mg-login__form-title">{t('signIn')}</h2>

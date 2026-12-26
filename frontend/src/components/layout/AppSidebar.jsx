@@ -1,6 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { NavItem } from './navConfig'
 import { NAV_SECTIONS, dragShift, orderSections } from './navLayout'
+import { buildLoopcSoftwareNav, isLoopcSoftwareShell } from './loopcSoftwareNav'
+
+function LoopcModuleIcon({ name }) {
+  const paths = {
+    dashboard: 'M4 13h7V4H4v9zm9 7h7V4h-7v16zM4 20h7v-5H4v5z',
+    erp: 'M4 7h16v12H4zM8 7V5h8v2',
+    accounting: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h4',
+    sales: 'M4 7h16l-1.5 9h-13zM9 20a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z',
+    analytics: 'M5 19V9m7 10V5m7 14v-7',
+    company: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20a8 8 0 0116 0',
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d={paths[name] || paths.dashboard} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
 
 /**
  * Follows the pointer with translateY and slides the other rows aside.
@@ -198,14 +215,19 @@ export default function AppSidebar({
   onToggleFavorite,
 }) {
   const editing = Boolean(customizable && navLayout?.editing)
+  const softwareShell = isLoopcSoftwareShell(branding)
+  const softwareGroups = softwareShell
+    ? buildLoopcSoftwareNav({ mainItems, deptItems, erpItems, adminItems })
+    : []
+  const [softwareOpen, setSoftwareOpen] = useState({})
 
-  const renderNavItem = (sectionKey, item) => {
-    const favProps = {
+  const renderNavItem = (sectionKey, item, { favorite = true } = {}) => {
+    const favProps = favorite ? {
       favoriteActive: typeof isFavorite === 'function' ? isFavorite(item.id) : false,
       onToggleFavorite: typeof onToggleFavorite === 'function'
         ? () => onToggleFavorite(item.id)
         : undefined,
-    }
+    } : {}
     if (sectionKey === 'erp') {
       return (
         <NavItem
@@ -307,7 +329,54 @@ export default function AppSidebar({
       </div>
 
       <nav className="sidebar-nav flex-1 overflow-y-auto" aria-label={t('modules')}>
-        {customizable ? renderCustomSections() : (
+        {softwareShell ? (
+          <>
+            <p className="sidebar-section-label">Modules</p>
+            {softwareGroups.map((group) => {
+              const single = group.items.length === 1
+              const groupActive = group.items.some((item) => (
+                item.group === 'erp'
+                  ? activeTab === 'erp' && erpSubTab === item.erpSub
+                  : activeTab === item.id
+              ))
+              const open = softwareOpen[group.id] ?? groupActive
+              if (single) {
+                const item = group.items[0]
+                return (
+                  <NavItem
+                    key={group.id}
+                    {...item}
+                    label={group.label}
+                    icon={<LoopcModuleIcon name={group.icon} />}
+                    href={buildNavHref(item)}
+                    active={groupActive}
+                    openInNewTab={false}
+                    onSameTabNavigate={() => (
+                      item.group === 'erp' ? onErpNavigate?.(item.erpSub) : onModuleNavigate?.(item.id)
+                    )}
+                    onAfterClick={sidebarLinkAfterClick}
+                    onPrefetch={() => prefetchTabChunk(item.group === 'erp' ? 'erp' : item.id)}
+                  />
+                )
+              }
+              return (
+                <div key={group.id}>
+                  <button
+                    type="button"
+                    className={`sidebar-item w-full${groupActive ? ' active' : ''}`}
+                    onClick={() => setSoftwareOpen((prev) => ({ ...prev, [group.id]: !open }))}
+                    aria-expanded={open}
+                  >
+                    <span className="sidebar-item-icon" aria-hidden="true"><LoopcModuleIcon name={group.icon} /></span>
+                    <span className="sidebar-item-label truncate">{group.label}</span>
+                    <span className="section-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+                  </button>
+                  {open && group.items.map((item) => renderNavItem(item.group === 'erp' ? 'erp' : 'departments', item, { favorite: false }))}
+                </div>
+              )
+            })}
+          </>
+        ) : customizable ? renderCustomSections() : (
         <>
         {mainItems.length > 0 ? (
           <p className="sidebar-section-label" id="sidebar-workspace-label">{t('workspace')}</p>

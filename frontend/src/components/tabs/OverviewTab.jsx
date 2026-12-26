@@ -10,6 +10,9 @@ import axios, { API_ORIGIN } from '../../api/client'
 import { ModuleTabColumn } from '../layout/ModuleTabChrome'
 import { Modal } from '../ui-components'
 import { subscribeRealtimeEvents } from '../../utils/realtimeEventsBus'
+import { getTenantBranding } from '../../config/tenantBranding'
+import { isLoopcSoftwareShell } from '../layout/loopcSoftwareNav'
+import LoopcSoftwareOverview from './overview/LoopcSoftwareOverview'
 import OverviewHeader from './overview/OverviewHeader'
 import OverviewKpis from './overview/OverviewKpis'
 import MyWorkPanel from './overview/MyWorkPanel'
@@ -601,6 +604,7 @@ function OverviewTab({
     const status = String(x.status || 'pending').toLowerCase()
     return status !== 'approved' && status !== 'rejected'
   }).length
+  const softwareShell = isLoopcSoftwareShell(getTenantBranding(user?.company))
 
   return (
     <ModuleTabColumn className="pb-2 space-y-4">
@@ -665,21 +669,35 @@ function OverviewTab({
         onExceptions={() => setExceptionsOpen(true)}
         refreshing={refreshing}
         showExceptions={perms.isSuperAdmin || perms.isManagement || perms.isDepartmentHead}
+        title={softwareShell ? 'Dashboard' : 'Overview'}
+        subtitle={softwareShell ? 'LoopC software workspace' : 'Workspace summary and operational status'}
       />
 
+      {softwareShell ? (
+        <LoopcSoftwareOverview
+          cards={kpiCards}
+          tasks={scopedTasks}
+          loading={loadingTasks && tasks.length === 0}
+          onNavigate={onNavigate}
+        />
+      ) : (
       <OverviewKpis
         cards={kpiCards}
         loading={loadingTasks && tasks.length === 0}
         buildTabHref={buildTabHref}
         onNavigate={onNavigate}
       />
+      )}
 
+      {softwareShell ? null : (
       <QuickActions
         onAction={onQuickAction}
         onOpenCommandBar={() => setSearchOpen(true)}
         isReadOnly={isReadOnlyExec}
       />
+      )}
 
+      {softwareShell ? null : (
       <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_0.9fr] gap-4">
         <MyWorkPanel
           loading={loadingTasks && tasks.length === 0}
@@ -709,6 +727,7 @@ function OverviewTab({
           />
         </div>
       </div>
+      )}
 
       {showTaskCreate && canCreateTasks ? (
         <Modal
@@ -779,6 +798,8 @@ function OverviewTab({
         </Modal>
       ) : null}
 
+      {softwareShell ? null : (
+      <>
       <AttentionRequired
         loading={loadingAlerts && liveAlerts.length === 0 && loadingTasks && tasks.length === 0}
         error={alertsError && alertRows.length === 0}
@@ -807,6 +828,8 @@ function OverviewTab({
         canViewHr={perms.canViewModule('hr') || perms.isSuperAdmin}
         onViewHr={() => onNavigate?.('hr')}
       />
+      </>
+      )}
     </ModuleTabColumn>
   )
 }

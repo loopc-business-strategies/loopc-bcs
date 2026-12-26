@@ -9,6 +9,8 @@ export default function OverviewHeader({
   onExceptions,
   refreshing,
   showExceptions,
+  title = 'Overview',
+  subtitle = 'Workspace summary and operational status',
 }) {
   const todayLabel = new Date().toLocaleDateString('en-GB', {
     weekday: 'short',
@@ -20,8 +22,8 @@ export default function OverviewHeader({
   return (
     <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Overview</h1>
-        <p className="text-sm text-gray-600 mt-0.5">Workspace summary and operational status</p>
+        <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">{title}</h1>
+        <p className="text-sm text-gray-600 mt-0.5">{subtitle}</p>
         <p className="text-xs text-gray-500 mt-1">
           {todayLabel}
           {userName ? ` · ${userName}` : ''}

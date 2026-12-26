@@ -4,6 +4,7 @@
 @import './design-system.css';
 
 @import './overrides.css';
+@import './loopc-software-ui.css';
 
 @import 'tailwindcss';
 

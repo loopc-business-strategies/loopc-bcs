@@ -55,6 +55,7 @@ export function NavItem({
   href,
   onAfterClick,
   badge,
+  icon = null,
   comingSoon = false,
   openInNewTab = false,
   onSameTabNavigate,
@@ -91,6 +92,7 @@ export function NavItem({
           style={style}
           {...prefetchHandlers}
         >
+          {icon ? <span className="sidebar-item-icon" aria-hidden="true">{icon}</span> : null}
           <span className="sidebar-item-label truncate">{label}</span>
           {lock}
           {badge != null && badge !== '' && badge !== 0 && (
@@ -116,6 +118,7 @@ export function NavItem({
         style={style}
         {...prefetchHandlers}
       >
+        {icon ? <span className="sidebar-item-icon" aria-hidden="true">{icon}</span> : null}
         <span className="sidebar-item-label truncate">{label}</span>
         {lock}
         {badge != null && badge !== '' && badge !== 0 && (
