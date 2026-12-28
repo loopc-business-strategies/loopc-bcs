@@ -214,13 +214,6 @@ async function getLedgerBalanceMap(Ledger, { endDate } = {}) {
   return balanceByAccount
 }
 
-const DASHBOARD_EXPENSE_REFERENCE_TYPES = new Set([
-  'expense',
-  'purchase',
-  'payroll',
-  'cogs',
-])
-
 function getLedgerEntryAmount(entry) {
   return Number(entry.amount || 0) * Number(entry.exchangeRate || 1)
 }
@@ -235,11 +228,29 @@ function isInventoryPurchaseLedgerEntry(entry, getAccountType) {
   return getAccountType(entry?.debitAccountId) === 'Asset'
 }
 
+const COST_OF_GOODS_ACCOUNT_CODE = '5101'
+
+function isCostOfGoodsAccount(meta) {
+  if (!meta) return false
+  if (String(meta.accountCode || '').trim() === COST_OF_GOODS_ACCOUNT_CODE) return true
+  return /cost of goods sold|\bcogs\b/i.test(String(meta.accountName || ''))
+}
+
+/**
+ * Cost of goods sold is trading cost (P&L gross margin), not an operating expense,
+ * so dashboard expense views leave it out.
+ */
+function isCostOfGoodsLedgerEntry(entry, accountMetaMap) {
+  if (String(entry?.referenceType || '').toLowerCase() === 'cogs') return true
+  if (!accountMetaMap) return false
+  return isCostOfGoodsAccount(accountMetaMap.get(String(entry?.debitAccountId)))
+    || isCostOfGoodsAccount(accountMetaMap.get(String(entry?.creditAccountId)))
+}
+
+/** Dashboard expenses only count accounts whose COA type is Expense, whatever the voucher type. */
 function isDashboardExpenseLedgerEntry(entry, getAccountType) {
-  const ref = String(entry?.referenceType || 'journal').toLowerCase()
-  if (typeof getAccountType === 'function' && getAccountType(entry?.debitAccountId) === 'Expense') return true
-  if (isInventoryPurchaseLedgerEntry(entry, getAccountType)) return false
-  return DASHBOARD_EXPENSE_REFERENCE_TYPES.has(ref)
+  if (typeof getAccountType !== 'function') return false
+  return getAccountType(entry?.debitAccountId) === 'Expense'
 }
 
 function getDashboardExpenseCategory(entry, accountMetaMap) {
@@ -257,11 +268,9 @@ function getExpenseAccountCategory(accountId, accountMetaMap) {
 }
 
 function isDashboardExpenseRegisterEntry(entry, getAccountType) {
-  if (typeof getAccountType === 'function') {
-    if (getAccountType(entry?.debitAccountId) === 'Expense') return true
-    if (getAccountType(entry?.creditAccountId) === 'Expense') return true
-  }
-  return isDashboardExpenseLedgerEntry(entry, getAccountType)
+  if (typeof getAccountType !== 'function') return false
+  return getAccountType(entry?.debitAccountId) === 'Expense'
+    || getAccountType(entry?.creditAccountId) === 'Expense'
 }
 
 function buildReversedLedgerOriginalIdSet(entries) {
@@ -295,21 +304,14 @@ function accumulateDashboardExpenseAmounts(entry, accountMetaMap, getType, bucke
   const amount = getLedgerEntryAmount(entry)
   const debitType = getType(entry.debitAccountId)
   const creditType = getType(entry.creditAccountId)
-  let handled = false
 
   if (debitType === 'Expense') {
     const key = getExpenseAccountCategory(entry.debitAccountId, accountMetaMap) || 'Other'
     buckets[key] = (buckets[key] || 0) + amount
-    handled = true
   }
   if (creditType === 'Expense') {
     const key = getExpenseAccountCategory(entry.creditAccountId, accountMetaMap) || 'Other'
     buckets[key] = (buckets[key] || 0) - amount
-    handled = true
-  }
-  if (!handled && isDashboardExpenseLedgerEntry(entry, getType)) {
-    const key = getDashboardExpenseCategory(entry, accountMetaMap)
-    buckets[key] = (buckets[key] || 0) + amount
   }
 }
 
@@ -319,6 +321,7 @@ function summarizeDashboardExpenses(entries, accountMetaMap, options = {}) {
   const getType = (accountId) => accountMetaMap.get(String(accountId))?.accountType || ''
   const buckets = {}
   const activeEntries = filterVoidedExpenseLedgerEntries(entries, options.reversalSourceEntries)
+    .filter((entry) => !isCostOfGoodsLedgerEntry(entry, accountMetaMap))
   activeEntries.forEach((entry) => {
     accumulateDashboardExpenseAmounts(entry, accountMetaMap, getType, buckets)
   })
@@ -374,7 +377,9 @@ function buildDashboardExpenseMonthlyTrend(ledgerEntries, accountMetaMap, today 
     const activeMonthEntries = monthEntries.filter((entry) => !isVoidedExpenseLedgerDisplayEntry(entry, reversedOriginalIds))
     const { total } = summarizeDashboardExpenses(activeMonthEntries, accountMetaMap)
     row.amount = total
-    row.count = activeMonthEntries.filter((entry) => isDashboardExpenseRegisterEntry(entry, getType)).length
+    row.count = activeMonthEntries.filter((entry) => (
+      isDashboardExpenseRegisterEntry(entry, getType) && !isCostOfGoodsLedgerEntry(entry, accountMetaMap)
+    )).length
   })
 
   return Array.from(expenseTrendMap.values())
@@ -393,6 +398,8 @@ module.exports = {
   isDashboardExpenseLedgerEntry,
   isDashboardExpenseRegisterEntry,
   isInventoryPurchaseLedgerEntry,
+  isCostOfGoodsAccount,
+  isCostOfGoodsLedgerEntry,
   buildReversedLedgerOriginalIdSet,
   isVoidedExpenseLedgerDisplayEntry,
   filterVoidedExpenseLedgerEntries,
@@ -400,5 +407,4 @@ module.exports = {
   accumulateDashboardExpenseAmounts,
   summarizeDashboardExpenses,
   buildDashboardExpenseMonthlyTrend,
-  DASHBOARD_EXPENSE_REFERENCE_TYPES,
 }

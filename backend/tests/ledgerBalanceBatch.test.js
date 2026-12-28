@@ -107,6 +107,26 @@ describe('dashboard expense helpers', () => {
     }, getType)).toBe(false)
   })
 
+  test('only counts Expense-type accounts, not purchase/payroll vouchers posted elsewhere', () => {
+    const accountMetaMap = new Map([
+      ['rent', { accountCode: '6000', accountName: 'Rent Expense', accountType: 'Expense' }],
+      ['trading', { accountCode: '5150', accountName: 'Trading Purchases', accountType: 'Income' }],
+      ['payable', { accountCode: '2100', accountName: 'Payroll Payable', accountType: 'Liability' }],
+      ['bank', { accountCode: '1000', accountName: 'Bank', accountType: 'Asset' }],
+    ])
+    const typeOf = (id) => accountMetaMap.get(String(id))?.accountType || ''
+    const entries = [
+      { debitAccountId: 'rent', creditAccountId: 'bank', amount: 300, exchangeRate: 1, referenceType: 'journal' },
+      { debitAccountId: 'trading', creditAccountId: 'bank', amount: 900, exchangeRate: 1, referenceType: 'purchase' },
+      { debitAccountId: 'payable', creditAccountId: 'bank', amount: 400, exchangeRate: 1, referenceType: 'payroll' },
+    ]
+
+    expect(entries.map((entry) => isDashboardExpenseRegisterEntry(entry, typeOf))).toEqual([true, false, false])
+    const summary = summarizeDashboardExpenses(entries, accountMetaMap)
+    expect(summary.total).toBe(300)
+    expect(summary.byCategory).toEqual({ 'Rent Expense': 300 })
+  })
+
   test('applies exchange rate to ledger amounts', () => {
     expect(getLedgerEntryAmount({ amount: 100, exchangeRate: 1.25 })).toBe(125)
   })

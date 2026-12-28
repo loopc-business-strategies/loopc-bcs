@@ -21,6 +21,7 @@ const {
   computeCustomerPeriodMetrics,
   getLedgerEntryAmount,
   isDashboardExpenseRegisterEntry,
+  isCostOfGoodsLedgerEntry,
   filterVoidedExpenseLedgerEntries,
   summarizeDashboardExpenses,
   buildDashboardExpenseMonthlyTrend,
@@ -1422,7 +1423,7 @@ router.get('/reports/dashboard', protect, reportExportLimiter, async (req, res) 
       .slice(0, 6)
     const activePeriodLedger = filterVoidedExpenseLedgerEntries(periodLedger, ledgerEntries)
     const expenseEntries = activePeriodLedger
-      .filter((entry) => isDashboardExpenseRegisterEntry(entry, getType))
+      .filter((entry) => isDashboardExpenseRegisterEntry(entry, getType) && !isCostOfGoodsLedgerEntry(entry, accountMetaMap))
       .sort((a, b) => new Date(b.date) - new Date(a.date))
     const recentExpenses = expenseEntries.slice(0, 5).map((entry) => {
       const mapped = mapExpenseLedgerEntry(entry, accountMetaMap, getType, toMoney, BASE_CURRENCY_CODE || 'USD')

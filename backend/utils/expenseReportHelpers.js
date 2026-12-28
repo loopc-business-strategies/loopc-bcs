@@ -2,6 +2,7 @@ const {
   getLedgerEntryAmount,
   isDashboardExpenseRegisterEntry,
   isInventoryPurchaseLedgerEntry,
+  isCostOfGoodsLedgerEntry,
   getDashboardExpenseCategory,
   filterVoidedExpenseLedgerEntries,
 } = require('./ledgerBalanceBatch')
@@ -151,6 +152,7 @@ function buildExpenseRegisterFromLedger({
     .filter((entry) => {
       const entryDate = new Date(entry.date)
       if (entryDate < periodStart || entryDate > periodEnd) return false
+      if (isCostOfGoodsLedgerEntry(entry, accountMetaMap)) return false
       return isDashboardExpenseRegisterEntry(entry, getType)
     })
     .sort((a, b) => {

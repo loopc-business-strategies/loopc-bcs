@@ -6,6 +6,7 @@ const {
   resolveLedgerRef,
   buildExpenseRegisterFromLedger,
 } = require('../utils/expenseReportHelpers')
+const { summarizeDashboardExpenses } = require('../utils/ledgerBalanceBatch')
 
 describe('expenseReportHelpers', () => {
   const accountMetaMap = new Map([
@@ -326,5 +327,38 @@ describe('expenseReportHelpers', () => {
     expect(register.items.map((i) => i.category)).toEqual(['Rent'])
     expect(register.summary.totalAmount).toBe(100)
     expect(register.summary.inventoryPurchases).toEqual({ total: 26077.81, count: 1 })
+  })
+
+  it('keeps cost of goods sold out of expenses', () => {
+    const toMoney = (n) => Math.round(Number(n) * 100) / 100
+    const ledgerEntries = [
+      { _id: 'rent', date: new Date('2026-07-10'), amount: 100, exchangeRate: 1, debitAccountId: 'exp-1', creditAccountId: 'cash-1', referenceType: 'payment' },
+      { _id: 'fixed-buy', date: new Date('2026-08-05'), amount: 500, exchangeRate: 1, debitAccountId: 'cogs', creditAccountId: 'cash-1', referenceType: 'purchase' },
+      { _id: 'sale-cogs', date: new Date('2026-09-05'), amount: 200, exchangeRate: 1, debitAccountId: 'cogs', creditAccountId: 'stock', referenceType: 'cogs' },
+      { _id: 'cogs-return', date: new Date('2026-09-20'), amount: 50, exchangeRate: 1, debitAccountId: 'cash-1', creditAccountId: 'cogs', referenceType: 'journal' },
+    ]
+    const meta = new Map([
+      ['exp-1', { accountCode: '6100', accountName: 'Rent', accountType: 'Expense' }],
+      ['cash-1', { accountCode: '1010', accountName: 'Cash', accountType: 'Asset' }],
+      ['cogs', { accountCode: '5101', accountName: 'Cost Of Goods Sold', accountType: 'Expense' }],
+      ['stock', { accountCode: '1210', accountName: 'Metal Stock', accountType: 'Asset' }],
+    ])
+
+    const register = buildExpenseRegisterFromLedger({
+      ledgerEntries,
+      accountMetaMap: meta,
+      periodStart: new Date('2026-01-01'),
+      periodEnd: new Date('2026-12-31T23:59:59'),
+      toMoney,
+    })
+
+    expect(register.items.map((i) => i.category)).toEqual(['Rent'])
+    expect(register.categories).toEqual(['Rent'])
+    expect(register.summary.totalAmount).toBe(100)
+    expect(register.summary.costOfGoodsSold).toBeUndefined()
+
+    const dashboard = summarizeDashboardExpenses(ledgerEntries, meta)
+    expect(dashboard.total).toBe(100)
+    expect(Object.keys(dashboard.byCategory)).toEqual(['Rent'])
   })
 })
