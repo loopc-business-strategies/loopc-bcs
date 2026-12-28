@@ -272,6 +272,7 @@ describe('Dashboard navigation behavior', () => {
       logout: vi.fn(),
     })
     renderDashboard()
+    fireEvent.click(await screen.findByRole('button', { name: 'Company' }))
     expect(await screen.findByRole('link', { name: 'Master Settings' })).toBeTruthy()
   })
 

@@ -4,6 +4,7 @@ import { loginToDashboard, stubAuthApi, stubDashboardDataApi, mockAuthPayload } 
 test.describe('dashboard navigation deep links', () => {
   test('sidebar Ledger link has erp-ledger href', async ({ page }) => {
     await loginToDashboard(page)
+    await page.getByRole('button', { name: 'Accounting' }).click()
     const ledgerLink = page.getByRole('link', { name: 'Ledger' })
     await expect(ledgerLink).toHaveAttribute('href', /tab=erp-ledger/)
   })
@@ -44,6 +45,7 @@ test.describe('dashboard navigation deep links', () => {
 
   test('sidebar Account Summary href targets enquiry tab', async ({ page }) => {
     await loginToDashboard(page)
+    await page.getByRole('button', { name: 'Accounting' }).click()
     const enquiryLink = page.getByRole('link', { name: 'Account Summary' })
     await expect(enquiryLink).toHaveAttribute('href', /tab=erp-enquiry/)
   })
