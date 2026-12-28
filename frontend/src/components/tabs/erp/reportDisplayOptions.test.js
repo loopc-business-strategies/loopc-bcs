@@ -239,6 +239,7 @@ describe('report display options', () => {
     expect(result.assets.find((row) => row.accountCode === '1324')).toMatchObject({ balance: 30, direction: 'Dr' })
     expect(result.liabilities[0]).toMatchObject({ balance: 180, direction: 'Cr' })
     expect(result.revaluationTotal).toBe(180)
+    expect(result.assetsDelta).toBe(60)
     const assets = result.assets.reduce((sum, row) => sum + signed(row), 0)
     const others = [...result.liabilities, ...result.equity].reduce((sum, row) => sum + signed(row), 0)
     expect(Math.round((assets + others) * 100) / 100).toBe(0)

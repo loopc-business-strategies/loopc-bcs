@@ -219,39 +219,6 @@ export default function ERPReportsTab({
       : [...baseTrialRows, ...trialInventoryStockRows],
     reportDisplay.selectedGroup,
   )
-  const reportsForExport = (closingStockRow || reportDisplay.selectedGroup)
-    ? {
-      ...reports,
-      trialBalance: {
-        ...reports.trialBalance,
-        trialBalance: trialSourceRows,
-        closingStock: closingStockSource,
-      },
-    }
-    : reports
-  const reportExportDisplay = {
-    formatMoney,
-    formatMoneyAbs,
-    formatReportDirectionalBalance: (row, fallbackDirection = '') => formatDirectionalBalance(row?.balance, {
-      preferredDirection: row?.direction || fallbackDirection,
-    }),
-    columns: {
-      ...moneyColumns,
-      showMetal: reportDisplay.showMetal !== false,
-      metalType: reportFilters.metalType || reportDisplay.metalType || '',
-    },
-    convertAmount,
-    displayCurrency,
-    suppressSummary: reportDisplay.suppressSummary,
-    reports: reportsForExport,
-    period: buildErpReportDateRange({
-      period: reportPeriod,
-      startDate: reportStartDate,
-      endDate: reportEndDate,
-      reportYear,
-      reportMonth,
-    }),
-  }
   const activeAccounts = filterActiveAccounts(accounts)
   const INCLUDE_ZERO_REPORT_VIEWS = new Set(['trial', 'pnl', 'balanceSheet'])
   const TRIAL_BALANCE_UI_ROW_CAP = 500
@@ -307,6 +274,58 @@ export default function ERPReportsTab({
     pricedTrialRows: reportDisplay.calculateClosingStock ? pricedPostedRows : [],
     inventoryAssets: balanceSheetInventoryAssets,
   })
+  const inventoryStockValue = balanceSheetInventoryAssets.reduce((sum, row) => sum + Number(row.balance || 0), 0)
+  const pricedCurrentAssets = Number(reports.balanceSheet?.currentAssets || 0) + inventoryStockValue
+  const currentLiabilities = Number(reports.balanceSheet?.currentLiabilities || 0)
+  const reportsForExport = {
+    ...reports,
+    trialBalance: reports.trialBalance
+      ? {
+        ...reports.trialBalance,
+        trialBalance: trialSourceRows,
+        closingStock: closingStockSource,
+      }
+      : reports.trialBalance,
+    balanceSheet: reports.balanceSheet
+      ? {
+        ...reports.balanceSheet,
+        assets: pricedBalanceSheet.assets,
+        liabilities: pricedBalanceSheet.liabilities,
+        equity: pricedBalanceSheet.equity,
+        totalAssets: Number(reports.balanceSheet.totalAssets || 0) + pricedBalanceSheet.assetsDelta,
+        liabilitiesPlusEquity: Number(reports.balanceSheet.liabilitiesPlusEquity || 0) + pricedBalanceSheet.assetsDelta,
+        currentAssets: pricedCurrentAssets,
+        workingCapital: Number(reports.balanceSheet.workingCapital || 0) + inventoryStockValue,
+        currentRatio: currentLiabilities > 0
+          ? Math.round((pricedCurrentAssets / currentLiabilities) * 100) / 100
+          : reports.balanceSheet.currentRatio,
+      }
+      : reports.balanceSheet,
+  }
+  const pricedSheetTotals = reportsForExport.balanceSheet || {}
+  const reportExportDisplay = {
+    formatMoney,
+    formatMoneyAbs,
+    formatReportDirectionalBalance: (row, fallbackDirection = '') => formatDirectionalBalance(row?.balance, {
+      preferredDirection: row?.direction || fallbackDirection,
+    }),
+    columns: {
+      ...moneyColumns,
+      showMetal: reportDisplay.showMetal !== false,
+      metalType: reportFilters.metalType || reportDisplay.metalType || '',
+    },
+    convertAmount,
+    displayCurrency,
+    suppressSummary: reportDisplay.suppressSummary,
+    reports: reportsForExport,
+    period: buildErpReportDateRange({
+      period: reportPeriod,
+      startDate: reportStartDate,
+      endDate: reportEndDate,
+      reportYear,
+      reportMonth,
+    }),
+  }
   const balanceSheetCurrencyModel = buildCurrencyBalanceSheetModel({
     assets: pricedBalanceSheet.assets,
     liabilities: pricedBalanceSheet.liabilities,
@@ -618,9 +637,9 @@ export default function ERPReportsTab({
             </div>
             <div style={reportHeadlineCardStyle}>
               <p style={{ margin: 0, fontWeight: '700', fontSize: '13px', lineHeight: 1.25 }}>Balance Sheet</p>
-              <p style={reportHeadlineLineStyle}>Assets: {formatMoneyAbs(reports.balanceSheet?.totalAssets || 0)}</p>
-              <p style={reportHeadlineLineStyle}>L+E: {formatMoneyAbs(reports.balanceSheet?.liabilitiesPlusEquity || 0)}</p>
-              <p style={reportHeadlineLineStyle}>Current Ratio: {reports.balanceSheet?.currentRatio ?? '-'}</p>
+              <p style={reportHeadlineLineStyle}>Assets: {formatMoneyAbs(pricedSheetTotals.totalAssets || 0)}</p>
+              <p style={reportHeadlineLineStyle}>L+E: {formatMoneyAbs(pricedSheetTotals.liabilitiesPlusEquity || 0)}</p>
+              <p style={reportHeadlineLineStyle}>Current Ratio: {pricedSheetTotals.currentRatio ?? '-'}</p>
             </div>
             <div style={reportHeadlineCardStyle}>
               <p style={{ margin: 0, fontWeight: '700', fontSize: '13px', lineHeight: 1.25 }}>Forex Impact</p>
@@ -822,11 +841,11 @@ export default function ERPReportsTab({
                 </div>
               </div>
               <div style={{ gridColumn: '1 / -1', background: C.p1, border: `1px solid ${C.p2}`, borderRadius: '0.5rem', padding: '0.9rem' }}>
-                <p style={{ margin: '0.15rem 0', fontWeight: '700' }}>Assets: {formatMoneyAbs(reports.balanceSheet?.totalAssets || 0)}</p>
-                <p style={{ margin: '0.15rem 0', fontWeight: '700' }}>Liabilities + Equity: {formatMoneyAbs(reports.balanceSheet?.liabilitiesPlusEquity || 0)}</p>
+                <p style={{ margin: '0.15rem 0', fontWeight: '700' }}>Assets: {formatMoneyAbs(pricedSheetTotals.totalAssets || 0)}</p>
+                <p style={{ margin: '0.15rem 0', fontWeight: '700' }}>Liabilities + Equity: {formatMoneyAbs(pricedSheetTotals.liabilitiesPlusEquity || 0)}</p>
                 <p style={{ margin: '0.15rem 0', color: Math.abs(Number(reports.balanceSheet?.difference || 0)) < 0.01 ? C.s1 : C.danger, fontWeight: '800' }}>Difference: {formatMoney(reports.balanceSheet?.difference || 0)}</p>
-                <p style={{ margin: '0.15rem 0' }}>Working Capital: {formatMoney(reports.balanceSheet?.workingCapital || 0)}</p>
-                <p style={{ margin: '0.15rem 0' }}>Current Ratio: {reports.balanceSheet?.currentRatio ?? '-'}</p>
+                <p style={{ margin: '0.15rem 0' }}>Working Capital: {formatMoney(pricedSheetTotals.workingCapital || 0)}</p>
+                <p style={{ margin: '0.15rem 0' }}>Current Ratio: {pricedSheetTotals.currentRatio ?? '-'}</p>
               </div>
               <div style={{ gridColumn: '1 / -1', background: C.p1, border: `1px solid ${C.p2}`, borderRadius: '0.5rem', padding: '0.9rem' }}>
                 <p style={{ margin: 0, fontWeight: '700', marginBottom: '0.6rem' }}>Monthly Comparison</p>
@@ -1420,6 +1439,7 @@ export default function ERPReportsTab({
                     currencyCode: next.displayCurrency,
                   })
                   handleExportReportPdf({
+                    reports: reportsForExport,
                     formatMoney: money,
                     formatMoneyAbs: moneyAbs,
                     formatReportDirectionalBalance: (row, fallbackDirection = '') => directional(row?.balance, {

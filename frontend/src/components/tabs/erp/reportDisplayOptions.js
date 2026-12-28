@@ -300,15 +300,21 @@ export function applyBalanceSheetMetalNets({
     revaluationByCode.set(code, Number(row.metalRevaluation || 0))
   }
   let offset = 0
-  const adjust = (row) => {
+  let assetsDelta = 0
+  const adjust = (row, isAsset) => {
     const reval = revaluationByCode.get(String(row?.accountCode || '').trim())
     if (!reval) return row
     offset += reval
+    if (isAsset) assetsDelta += reval
     return { ...withSignedSheetBalance(row, signedSheetBalance(row) + reval), metalRevaluation: reval }
   }
-  const pricedAssets = (assets || []).map(adjust)
-  const pricedLiabilities = (liabilities || []).map(adjust)
-  for (const row of inventoryAssets || []) offset += signedSheetBalance(row)
+  const pricedAssets = (assets || []).map((row) => adjust(row, true))
+  const pricedLiabilities = (liabilities || []).map((row) => adjust(row, false))
+  for (const row of inventoryAssets || []) {
+    const signed = signedSheetBalance(row)
+    offset += signed
+    assetsDelta += signed
+  }
   const equityRows = [...(equity || [])]
   const rounded = roundTrialMoney(offset)
   if (Math.abs(rounded) >= 0.01) {
@@ -326,6 +332,7 @@ export function applyBalanceSheetMetalNets({
     liabilities: pricedLiabilities,
     equity: equityRows,
     revaluationTotal: rounded,
+    assetsDelta: roundTrialMoney(assetsDelta),
   }
 }
 
