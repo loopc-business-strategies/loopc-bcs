@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useLanguage } from '../../../context/LanguageContext'
 import { formatCurrency, formatAmount } from '../../../utils/money'
+import { buildExpenseChartExportMeta, exportExpenseCharts, shortTrendMonth } from './expenseChartExport'
 
 export function fmtDollar(val, currencyCode = 'USD') {
   return formatCurrency(val, {
@@ -71,6 +72,7 @@ export default function ExpenseChartsPanel({
   inventoryPurchasesTotal = 0,
   style = {},
   baseCurrencyCode = 'USD',
+  exportMeta = null,
 }) {
   const { t } = useLanguage()
   const donutSize = compact ? 88 : 158
@@ -80,10 +82,58 @@ export default function ExpenseChartsPanel({
   const sectionPadding = compact ? '0.55rem' : '0.95rem'
   const titleSize = compact ? '0.75rem' : '0.88rem'
   const legendSize = compact ? '0.68rem' : '0.78rem'
-  const legendCols = compact ? 'minmax(0, 1fr) auto auto' : 'minmax(0, 1fr) 48px 92px'
+  const legendCols = compact ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 48px 92px'
   const breakdownGrid = compact ? '88px minmax(0, 1fr)' : '170px minmax(0, 1fr)'
+  const denseTrend = compact || filteredTrend.length > 8
+  const [exportBusy, setExportBusy] = useState('')
+  const canExport = Boolean(exportMeta) && (segments.length > 0 || filteredTrend.length > 0)
+
+  const handleExport = async (format) => {
+    if (!canExport || exportBusy) return
+    setExportBusy(format)
+    try {
+      await exportExpenseCharts({
+        format,
+        segments,
+        trend: filteredTrend,
+        total: displayTotal,
+        currencyCode: baseCurrencyCode,
+        meta: buildExpenseChartExportMeta(exportMeta),
+      })
+    } catch (error) {
+      window.alert(error?.message || 'Failed to export expense charts')
+    } finally {
+      setExportBusy('')
+    }
+  }
 
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.3rem' : '0.55rem', minHeight: 0, height: compact ? '100%' : undefined }}>
+    {canExport ? (
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', flexShrink: 0 }}>
+        {['pdf', 'png', 'xlsx'].map((format) => (
+          <button
+            key={format}
+            type="button"
+            onClick={() => handleExport(format)}
+            disabled={Boolean(exportBusy)}
+            aria-label={`Export expense charts ${format.toUpperCase()}`}
+            style={{
+              border: '1px solid #E5E7EB',
+              borderRadius: '0.4rem',
+              background: '#FFFFFF',
+              color: '#374151',
+              fontSize: compact ? '0.62rem' : '0.72rem',
+              fontWeight: '700',
+              padding: compact ? '0.15rem 0.4rem' : '0.28rem 0.55rem',
+              cursor: exportBusy ? 'wait' : 'pointer',
+            }}
+          >
+            {exportBusy === format ? '…' : format.toUpperCase()}
+          </button>
+        ))}
+      </div>
+    ) : null}
     <div
       style={{
         display: 'grid',
@@ -91,12 +141,13 @@ export default function ExpenseChartsPanel({
         gap: compact ? '0.5rem' : '1rem',
         height: compact ? '100%' : undefined,
         minHeight: 0,
+        flex: 1,
         ...style,
       }}
     >
       <section style={{ border: compact ? 'none' : '1px solid #E5E7EB', borderRadius: '0.65rem', padding: sectionPadding, background: '#FFFFFF', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <h4 style={{ margin: '0 0 0.55rem', color: '#111827', fontSize: titleSize, fontWeight: '900' }}>{t('expenseBreakdown')}</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: breakdownGrid, gap: compact ? '0.45rem' : '1rem', alignItems: 'center', flex: 1, minHeight: 0 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: breakdownGrid, gap: compact ? '0.35rem' : '1rem', alignItems: 'center', flex: 1, minHeight: 0 }}>
           <ExpenseDonut
             segments={segments}
             total={displayTotal}
@@ -105,17 +156,26 @@ export default function ExpenseChartsPanel({
             label={fmtDollar(displayTotal, baseCurrencyCode)}
             subLabel={subLabel === 'Total' ? t('total') : subLabel}
           />
-          <div style={{ display: 'grid', gap: compact ? '0.4rem' : '0.62rem', minWidth: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'grid', gap: compact ? '0.28rem' : '0.62rem', minWidth: 0, width: '100%', overflow: 'hidden' }}>
             {segments.length === 0
               ? <p style={{ margin: 0, fontSize: legendSize, color: '#9CA3AF' }}>{t('noBreakdownData')}</p>
               : segments.map((seg) => (
-                <div key={seg.label} style={{ display: 'grid', gridTemplateColumns: legendCols, alignItems: 'center', gap: compact ? '0.35rem' : '0.5rem', fontSize: legendSize, color: '#374151' }}>
+                <div key={seg.label} style={{ display: 'grid', gridTemplateColumns: legendCols, alignItems: 'center', gap: compact ? '0.12rem' : '0.5rem', fontSize: legendSize, color: '#374151' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: seg.color, flexShrink: 0 }} />
                     <span title={seg.label} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{seg.label}</span>
                   </div>
-                  <span style={{ textAlign: 'right', color: '#374151', fontWeight: '700' }}>{seg.pct.toFixed(0)}%</span>
-                  <span style={{ textAlign: 'right', color: '#111827', fontWeight: '800' }}>{fmtDollar(seg.value, baseCurrencyCode)}</span>
+                  {compact ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.4rem', paddingLeft: '1.05rem' }}>
+                      <span style={{ color: '#374151', fontWeight: '700' }}>{seg.pct.toFixed(0)}%</span>
+                      <span style={{ color: '#111827', fontWeight: '800', whiteSpace: 'nowrap' }}>{fmtDollar(seg.value, baseCurrencyCode)}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <span style={{ textAlign: 'right', color: '#374151', fontWeight: '700' }}>{seg.pct.toFixed(0)}%</span>
+                      <span style={{ textAlign: 'right', color: '#111827', fontWeight: '800' }}>{fmtDollar(seg.value, baseCurrencyCode)}</span>
+                    </>
+                  )}
                 </div>
               ))}
           </div>
@@ -134,7 +194,7 @@ export default function ExpenseChartsPanel({
           <h4 style={{ margin: 0, color: '#111827', fontSize: titleSize, fontWeight: '900' }}>{t('monthlyTrend')}</h4>
           {!compact && <span style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: '700' }}>{trendRangeLabel === 'Monthly Expenses' ? t('monthlyExpenses') : trendRangeLabel}</span>}
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: compact ? '0.35rem' : '0.8rem', height: trendHeight, padding: '0.15rem 0.2rem 0.3rem', borderBottom: compact ? 'none' : '1px solid #E5E7EB', flex: 1, minHeight: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: denseTrend ? '0.2rem' : '0.55rem', height: trendHeight, padding: '0.15rem 0.1rem 0.15rem', borderBottom: compact ? 'none' : '1px solid #E5E7EB', flex: 1, minHeight: 0 }}>
           {filteredTrend.length === 0
             ? <p style={{ margin: 0, fontSize: legendSize, color: '#9CA3AF' }}>{t('noTrendData')}</p>
             : filteredTrend.map((row, index) => {
@@ -144,16 +204,25 @@ export default function ExpenseChartsPanel({
               const active = selectedMonthIndex >= 0
                 ? rowMonthIndex === selectedMonthIndex
                 : rowMonthIndex === peakMonthIndex
+              const monthLabel = denseTrend ? shortTrendMonth(row) : (row.label || row.month)
+              const amountLabel = denseTrend && Math.abs(amount) < 1000
+                ? Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : fmtCompactCurrency(amount, baseCurrencyCode)
               return (
-                <div key={row.key || `${row.label}-${index}`} style={{ flex: 1, minWidth: compact ? 28 : 42, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem' }}>
-                  <span style={{ color: active ? '#111827' : '#334155', fontSize: compact ? '0.62rem' : '0.7rem', fontWeight: '900' }}>{fmtCompactCurrency(amount, baseCurrencyCode)}</span>
-                  <div style={{ width: '42%', minWidth: 12, maxWidth: compact ? 20 : 28, height, borderRadius: '999px 999px 0 0', background: active ? 'var(--purple)' : 'rgba(var(--purple-rgb), 0.22)' }} />
-                  <span style={{ color: '#64748B', fontSize: compact ? '0.58rem' : '0.66rem', whiteSpace: 'nowrap' }}>{row.label || row.month}</span>
+                <div
+                  key={row.key || `${row.label}-${index}`}
+                  title={`${row.label || row.month}: ${fmtCompactCurrency(amount, baseCurrencyCode)}`}
+                  style={{ flex: '1 1 0', minWidth: 0, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '0.18rem', overflow: 'hidden' }}
+                >
+                  <span style={{ color: active ? '#111827' : '#334155', fontSize: compact ? '0.58rem' : '0.68rem', fontWeight: '900', lineHeight: 1.1, maxWidth: '100%', whiteSpace: 'nowrap' }}>{amountLabel}</span>
+                  <div style={{ width: denseTrend ? 14 : 22, minWidth: 10, height, borderRadius: '999px 999px 0 0', background: active ? 'var(--purple)' : 'rgba(var(--purple-rgb), 0.22)' }} />
+                  <span style={{ color: '#64748B', fontSize: compact ? '0.58rem' : '0.64rem', lineHeight: 1.1, maxWidth: '100%', whiteSpace: 'nowrap' }}>{monthLabel}</span>
                 </div>
               )
             })}
         </div>
       </section>
+    </div>
     </div>
   )
 }

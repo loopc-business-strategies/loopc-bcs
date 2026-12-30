@@ -458,6 +458,11 @@ function ExpensesWidget({ dashboard, token, baseCurrencyCode = 'USD', reportRead
         selectedMonthIndex={selectedMonthIndex}
         trendRangeLabel={t('monthlyExpenses')}
         baseCurrencyCode={baseCurrencyCode}
+        exportMeta={{
+          year: yearFilter,
+          periodLabel: 'All months',
+          trendLabel: t('monthlyExpenses'),
+        }}
         style={{ flex: 1, minHeight: 0 }}
       />
       <ExpenseStatsFooter compact {...footerStats} baseCurrencyCode={baseCurrencyCode} />

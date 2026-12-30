@@ -6,6 +6,7 @@ import { useExpenseRegister } from './useExpenseRegister'
 import {
   EXPENSE_MONTH_OPTIONS,
   buildYearOptions,
+  expenseMonthLabel,
 } from './expenseMonthFilterUtils'
 import { useExpensePeriodFilter } from './useExpensePeriodFilter'
 import { useExpenseRegisterExports } from './useExpenseRegisterExports'
@@ -238,6 +239,13 @@ export default function ExpenseDashboardModal({ dashboard, token, onClose, onOpe
             selectedMonthIndex={selectedMonthIndex}
             trendRangeLabel={trendRangeLabel}
             baseCurrencyCode={baseCurrencyCode}
+            exportMeta={{
+              year: yearFilter,
+              periodLabel: monthFilter === '' ? 'All months' : expenseMonthLabel(monthFilter),
+              trendLabel: trendRangeLabel,
+              category: categoryFilter,
+              paymentSource: paymentFilter,
+            }}
             style={{ marginBottom: '1rem' }}
           />
 
