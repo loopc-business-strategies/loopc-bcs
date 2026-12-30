@@ -14,8 +14,10 @@ let mongo
 let app
 
 const HOST = 'api.loopcstrategies.com'
-const OLD_DAY = '2026-09-28'
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const dubaiDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+const today = () => dubaiDay()
+// Keep the queried window inside the API's 3-month cap as the calendar moves.
+const OLD_DAY = dubaiDay(new Date(Date.now() - 7 * 86400000))
 const tokenFor = (user, tenant) => jwt.sign({ id: user._id.toString(), company: tenant }, process.env.JWT_SECRET)
 
 function withDbName(uri, dbName) {

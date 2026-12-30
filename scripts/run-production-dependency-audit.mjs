@@ -20,8 +20,8 @@ const workspaces = [
  * (still flagged). Allowlist until a patched release > 2.0.2 is published.
  * GHSA-86w9-cpqp-85rv: node-forge RSA signature verification — mobile only, via expo-updates cli/
  * code signing and @expo/cli (build tooling, not in the app bundle). Patched line forced via
- * overrides to node-forge ^1.4.2 when available; keep allowlist for residual forge advisories
- * still reported against Expo tooling until Expo bumps its transitive range.
+ * overrides to node-forge ^1.6.0; keep allowlist for residual forge advisories still reported
+ * against Expo tooling until Expo bumps its transitive range.
  * GHSA-vfj7-8cjw-p6xm: braces nested-pattern DoS — mobile only, via @expo/cli → metro-file-map →
  * micromatch (bundler tooling). Latest npm is 3.0.3 (still flagged). Allowlist until > 3.0.3.
  * GHSA-mrhx-c7xc-m3w5: zod memory exhaustion — mobile only, via @expo/cli (zod@3). Expo SDK 56
