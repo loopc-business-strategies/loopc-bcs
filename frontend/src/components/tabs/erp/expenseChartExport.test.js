@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildExpenseChartExportMeta, buildExpenseChartWorkbookRows, chooseTrendLabelMode, isTrendBarActive, resolveChartColor, shortTrendMonth } from './expenseChartExport'
+import { buildExpenseChartExportMeta, buildExpenseChartWorkbookRows, chooseTrendLabelMode, isTrendBarActive, resolveChartColor, roundTopBarRadius, shortTrendMonth } from './expenseChartExport'
 
 describe('expense chart export', () => {
   it('builds category and monthly rows without transaction lines', () => {
@@ -36,5 +36,10 @@ describe('expense chart export', () => {
     expect(isTrendBarActive({ monthIndex: 6 }, { peakMonthIndex: 11 })).toBe(false)
     expect(isTrendBarActive({ monthIndex: 6 }, { selectedMonthIndex: 6, peakMonthIndex: 11 })).toBe(true)
     expect(isTrendBarActive({ monthIndex: 11 }, { selectedMonthIndex: 6, peakMonthIndex: 11 })).toBe(false)
+  })
+
+  it('rounds the bar top to half the bar width', () => {
+    expect(roundTopBarRadius(36, 120)).toBe(18)
+    expect(roundTopBarRadius(36, 8)).toBe(8)
   })
 })

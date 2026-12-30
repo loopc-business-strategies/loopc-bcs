@@ -105,6 +105,23 @@ function fitCanvasText(ctx, text, maxWidth) {
   return `${clipped}…`
 }
 
+export function roundTopBarRadius(width, height) {
+  return Math.min(Number(width) / 2, Number(height))
+}
+
+function fillRoundTopBar(ctx, x, y, width, height) {
+  const radius = roundTopBarRadius(width, height)
+  ctx.beginPath()
+  ctx.moveTo(x, y + height)
+  ctx.lineTo(x, y + radius)
+  ctx.quadraticCurveTo(x, y, x + radius, y)
+  ctx.lineTo(x + width - radius, y)
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius)
+  ctx.lineTo(x + width, y + height)
+  ctx.closePath()
+  ctx.fill()
+}
+
 function drawDonut(ctx, segments, total, cx, cy, radius, stroke) {
   ctx.beginPath()
   ctx.arc(cx, cy, radius, 0, Math.PI * 2)
@@ -255,7 +272,7 @@ export function renderExpenseChartsCanvas({
     const barHeight = Math.max((amount / maxAmount) * plotHeight, amount > 0 ? 8 : 3)
     const active = isTrendBarActive(row, { selectedMonthIndex, peakMonthIndex: resolvedPeak })
     ctx.fillStyle = active && amount > 0 ? barColors.active : barColors.inactive
-    ctx.fillRect(center - barWidth / 2, chartBottom - barHeight, barWidth, barHeight)
+    fillRoundTopBar(ctx, center - barWidth / 2, chartBottom - barHeight, barWidth, barHeight)
 
     const fullAmount = compactTrendAmount(amount, currencyCode)
     const shortAmount = formatAmountLabel(amount)
