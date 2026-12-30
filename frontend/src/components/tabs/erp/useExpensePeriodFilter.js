@@ -3,6 +3,7 @@ import {
   currentExpenseMonthIndex,
   currentExpenseYear,
   expenseMonthDateRange,
+  orderExpenseDateRange,
 } from './expenseMonthFilterUtils'
 
 /**
@@ -34,6 +35,22 @@ export function useExpensePeriodFilter({
     setMonthState(nextMonth === '' ? '' : String(nextMonth))
   }, [])
 
+  const setRegisterStartDate = useCallback((nextStart) => {
+    setStartDate((currentStart) => {
+      const range = orderExpenseDateRange(nextStart, endDate, 'start')
+      return range.startDate || currentStart
+    })
+    setEndDate((currentEnd) => orderExpenseDateRange(nextStart, currentEnd, 'start').endDate || currentEnd)
+  }, [endDate])
+
+  const setRegisterEndDate = useCallback((nextEnd) => {
+    setEndDate((currentEnd) => {
+      const range = orderExpenseDateRange(startDate, nextEnd, 'end')
+      return range.endDate || currentEnd
+    })
+    setStartDate((currentStart) => orderExpenseDateRange(currentStart, nextEnd, 'end').startDate || currentStart)
+  }, [startDate])
+
   return {
     year,
     month,
@@ -41,7 +58,7 @@ export function useExpensePeriodFilter({
     endDate,
     setYear,
     setMonth,
-    setStartDate,
-    setEndDate,
+    setStartDate: setRegisterStartDate,
+    setEndDate: setRegisterEndDate,
   }
 }

@@ -8,6 +8,7 @@ vi.mock('./useExpenseRegisterExports', () => ({
   useExpenseRegisterExports: () => ({
     exportBusy: false,
     handleDownloadMonthlyReports: vi.fn(),
+    handleDownloadExcel: vi.fn(),
   }),
 }))
 
@@ -62,5 +63,8 @@ describe('ExpenseDashboardModal chart filters', () => {
     expect(within(breakdownSection).getByText('Gpay/Paytm')).toBeTruthy()
     expect(within(breakdownSection).getByText('Rent Expense')).toBeTruthy()
     expect(within(breakdownSection).getByText('$1,200.00')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Export expense charts PDF' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Export expense charts PNG' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Export expense charts XLSX' })).toBeNull()
   })
 })

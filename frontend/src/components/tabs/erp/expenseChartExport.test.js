@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildExpenseChartExportMeta, buildExpenseChartWorkbookRows, chooseTrendLabelMode, isTrendBarActive, resolveChartColor, roundTopBarRadius, shortTrendMonth } from './expenseChartExport'
+import { buildExpenseChartExportMeta, chooseTrendLabelMode, isTrendBarActive, resolveChartColor, roundTopBarRadius, shortTrendMonth } from './expenseChartExport'
 
 describe('expense chart export', () => {
-  it('builds category and monthly rows without transaction lines', () => {
+  it('builds a dated chart file name from the selected year', () => {
     const meta = buildExpenseChartExportMeta({ year: '2026', periodLabel: 'All months', trendLabel: 'Monthly Expenses' })
-    const { categoryRows, monthlyRows } = buildExpenseChartWorkbookRows({
-      segments: [{ label: 'Payroll Expense', pct: 29.4, value: 76107.27 }],
-      trend: [{ label: 'Dec 2026', amount: 66000 }],
-      total: 259448.92,
-      meta,
-    })
-
-    expect(categoryRows).toContainEqual(['Payroll Expense', '29.4%', 76107.27])
-    expect(monthlyRows).toContainEqual(['Dec 2026', 66000])
-    expect(categoryRows.flat().join(' ')).not.toMatch(/ledger|description/i)
     expect(meta.fileBase).toMatch(/^expenses-charts-2026-/)
+    expect(meta.title).toBe('Expense Charts')
   })
 
   it('keeps a plain color and falls back for css variables outside the browser paint', () => {

@@ -33,19 +33,57 @@ const dateControl = {
 }
 
 const exportButtonStyle = {
-  border: '1px solid #047857',
-  background: '#ECFDF5',
-  color: '#064E3B',
-  borderRadius: '0.35rem',
-  padding: '0 0.45rem',
-  fontSize: '0.68rem',
-  fontWeight: '700',
+  borderRadius: '0.4rem',
+  padding: 0,
+  width: 32,
   height: 30,
   boxSizing: 'border-box',
   cursor: 'pointer',
   flexShrink: 0,
-  whiteSpace: 'nowrap',
-  lineHeight: 1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  background: '#FFFFFF',
+}
+
+const pdfExportButtonStyle = {
+  ...exportButtonStyle,
+  border: '1px solid #FECACA',
+}
+
+const excelExportButtonStyle = {
+  ...exportButtonStyle,
+  border: '1px solid #A7F3D0',
+}
+
+function PdfDownloadIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path fill="#E11D2E" d="M7 1.5h12.4L26.5 8.6V28.4a2.1 2.1 0 0 1-2.1 2.1H7A2.1 2.1 0 0 1 4.9 28.4V3.6A2.1 2.1 0 0 1 7 1.5z" />
+      <path fill="#FFB3B8" d="M19.4 1.5v5.7c0 .9.7 1.6 1.6 1.6h5.5L19.4 1.5z" />
+      <text
+        x="15.5"
+        y="22.4"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fontSize="8"
+        fontWeight="800"
+      >
+        PDF
+      </text>
+    </svg>
+  )
+}
+
+function ExcelDownloadIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect x="10" y="2.5" width="18.5" height="24" rx="2.4" fill="#33C481" />
+      <rect x="3.2" y="6.2" width="18.2" height="19.6" rx="2.4" fill="#107C41" />
+      <path fill="#FFFFFF" d="M7.2 11.1h2.7l2.15 3.7 2.15-3.7h2.6l-3.35 5.05 3.55 5.4h-2.7l-2.25-3.75-2.25 3.75H6.9l3.55-5.4-3.25-5.05z" />
+    </svg>
+  )
 }
 
 function expensePaymentBadgeStyle(source) {
@@ -87,6 +125,7 @@ export default function ExpenseRegisterSection({
   showMonthFilter = false,
   showExport = false,
   onDownloadMonthlyReports,
+  onDownloadExcel,
   exportBusy = false,
   onOpenLedgerEntry,
   onAfterLedgerOpen,
@@ -182,15 +221,28 @@ export default function ExpenseRegisterSection({
             </>
           )}
           {showExport && (
-            <button
-              type="button"
-              onClick={onDownloadMonthlyReports}
-              disabled={exportBusy}
-              style={{ ...exportButtonStyle, opacity: exportBusy ? 0.6 : 1 }}
-              aria-label="Download expense report PDF"
-            >
-              {exportBusy ? '…' : 'Download PDF'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onDownloadMonthlyReports}
+                disabled={Boolean(exportBusy)}
+                style={{ ...pdfExportButtonStyle, opacity: exportBusy ? 0.6 : 1 }}
+                aria-label="Download expense report PDF"
+                title="Download PDF"
+              >
+                {exportBusy === 'pdf' || exportBusy === true ? '…' : <PdfDownloadIcon />}
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadExcel}
+                disabled={Boolean(exportBusy)}
+                style={{ ...excelExportButtonStyle, opacity: exportBusy ? 0.6 : 1 }}
+                aria-label="Download expense report Excel"
+                title="Download Excel"
+              >
+                {exportBusy === 'excel' ? '…' : <ExcelDownloadIcon />}
+              </button>
+            </>
           )}
           <select
             value={categoryFilter}
@@ -206,6 +258,7 @@ export default function ExpenseRegisterSection({
           <input
             type="date"
             value={startDate}
+            max={endDate || undefined}
             onChange={(e) => onStartDateChange?.(e.target.value)}
             style={dateControl}
             aria-label="Expense start date"
@@ -214,6 +267,7 @@ export default function ExpenseRegisterSection({
           <input
             type="date"
             value={endDate}
+            min={startDate || undefined}
             onChange={(e) => onEndDateChange?.(e.target.value)}
             style={dateControl}
             aria-label="Expense end date"

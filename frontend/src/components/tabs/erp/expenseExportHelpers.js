@@ -47,7 +47,7 @@ export function buildExpenseMonthExportPayload({
     rows.push([
       formatExportDate(row.date),
       row.category || '',
-      row.description || '',
+      String(row.description || '').trim(),
       exportMoneyNumber(row.amount),
       row.paymentMethod || row.paymentSource || '',
       row.paymentRoute || `${row.fundingAccount || ''} → ${row.expenseAccount || ''}`,
@@ -98,12 +98,6 @@ export function buildExpenseMonthlyReportsFileBase({ year, monthIndex = '' } = {
   return `expenses-monthly-${year || 'year'}-${monthLabel}-${stamp}`
 }
 
-function truncateText(value, max = 80) {
-  const text = String(value || '').trim()
-  if (text.length <= max) return text
-  return `${text.slice(0, max - 1)}…`
-}
-
 function formatPdfAmount(value, currencyCode = 'USD') {
   return formatMoney(value, currencyCode)
 }
@@ -143,7 +137,7 @@ export function buildExpensesPdfTableBody(items = []) {
   return items.map((row) => [
     formatExportDate(row.date),
     row.category || '',
-    truncateText(row.description),
+    String(row.description || '').trim(),
     formatPdfAmount(row.amount),
     row.paymentMethod || row.paymentSource || '',
     formatPdfAccountRoute(row),
@@ -159,21 +153,38 @@ export function buildExpensePdfMeta({
   exportedCount = 0,
   totalAmount = 0,
 } = {}) {
+  const generated = new Date().toLocaleString()
+  const monthLabel = expenseMonthLabel(monthIndex)
+  const dateRange = filters.startDate && filters.endDate
+    ? `${filters.startDate} to ${filters.endDate}`
+    : ''
+  const payment = paymentFilterLabel(filters.paymentSource)
+  const category = filters.category || 'All categories'
+  const entries = `${exportedCount}${total > exportedCount ? ` of ${total}` : ''}`
+  const totalLabel = formatPdfAmount(totalAmount)
   const lines = [
-    `Generated: ${new Date().toLocaleString()}`,
+    `Generated: ${generated}`,
     `Year: ${year || '—'}`,
-    `Month: ${expenseMonthLabel(monthIndex)}`,
+    `Month: ${monthLabel}`,
   ]
-  if (filters.startDate && filters.endDate) {
-    lines.push(`Date range: ${filters.startDate} to ${filters.endDate}`)
-  }
-  lines.push(`Payment: ${paymentFilterLabel(filters.paymentSource)}`)
-  lines.push(`Category: ${filters.category || 'All categories'}`)
-  lines.push(`Entries: ${exportedCount}${total > exportedCount ? ` of ${total}` : ''}`)
-  lines.push(`Total amount: ${formatPdfAmount(totalAmount)}`)
+  if (dateRange) lines.push(`Date range: ${dateRange}`)
+  lines.push(`Payment: ${payment}`)
+  lines.push(`Category: ${category}`)
+  lines.push(`Entries: ${entries}`)
+  lines.push(`Total amount: ${totalLabel}`)
   return {
     title: 'Expense Report',
     lines,
+    header: {
+      generated,
+      year: String(year || '—'),
+      month: monthLabel,
+      dateRange,
+      payment,
+      category,
+      entries,
+      totalAmount: totalLabel,
+    },
     truncated: total > exportedCount,
     exportedCount,
     total,
@@ -185,4 +196,65 @@ export function buildExpensePdfFileName({ year, monthIndex = '' } = {}) {
   const stamp = new Date().toISOString().slice(0, 10)
   const monthLabel = expenseMonthLabel(monthIndex).replace(/\s+/g, '-').toLowerCase()
   return `expenses-report-${year || 'year'}-${monthLabel}-${stamp}.pdf`
+}
+
+export function buildExpenseExcelFileName({ year, monthIndex = '' } = {}) {
+  return buildExpensePdfFileName({ year, monthIndex }).replace(/\.pdf$/, '.xlsx')
+}
+
+export function formatExcelAccountRoute(row = {}) {
+  if (row.paymentRoute) return String(row.paymentRoute).trim() || '—'
+  const from = row.fundingAccount || '—'
+  const to = row.expenseAccount || '—'
+  return `${from} → ${to}`
+}
+
+export function formatExcelLedgerCell(row = {}) {
+  return formatPdfLedgerCell(row).replace(/\n/g, ' ')
+}
+
+/** Same register report as the PDF, with numeric amounts for Excel. */
+export function buildExpenseReportExcelPayload({
+  items = [],
+  meta = {},
+  year,
+  monthIndex = '',
+  companyName = '',
+} = {}) {
+  const header = meta.header || {}
+  const rows = items.map((row) => [
+    formatExportDate(row.date),
+    row.category || '',
+    String(row.description || '').trim(),
+    exportMoneyNumber(row.amount),
+    row.paymentMethod || row.paymentSource || '',
+    formatExcelAccountRoute(row),
+    formatExcelLedgerCell(row),
+  ])
+
+  const headerPairs = [
+    [`Year: ${header.year || year || '—'}`, `Month: ${header.month || expenseMonthLabel(monthIndex)}`],
+    [`Payment: ${header.payment || 'All'}`, `Category: ${header.category || 'All categories'}`],
+  ]
+  if (header.dateRange) {
+    headerPairs.push([`Date range: ${header.dateRange}`, header.generated ? `Generated: ${header.generated}` : ''])
+  } else if (header.generated) {
+    headerPairs.push([`Generated: ${header.generated}`, ''])
+  }
+  headerPairs.push([
+    `Entries: ${header.entries || items.length}`,
+    `Total amount: ${header.totalAmount || formatPdfAmount(meta.totalAmount)}`,
+  ])
+
+  return {
+    companyName: companyName || '',
+    title: meta.title || 'Expense Report',
+    headerPairs,
+    columns: ['Date', 'Category', 'Description', 'Amount', 'Type', 'Account Route', 'Ledger'],
+    rows,
+    totalAmount: Number(meta.totalAmount || 0),
+    totalLabel: header.totalAmount || formatPdfAmount(meta.totalAmount),
+    fileName: buildExpenseExcelFileName({ year, monthIndex }),
+    sheetName: 'Expense Report',
+  }
 }

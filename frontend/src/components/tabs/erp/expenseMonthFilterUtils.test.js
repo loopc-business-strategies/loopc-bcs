@@ -7,6 +7,7 @@ import {
   buildReportYearOptions,
   expenseMonthDateRange,
   expenseMonthLabel,
+  orderExpenseDateRange,
   peakExpenseTrendMonthIndex,
   REPORT_MONTH_OPTIONS,
 } from './expenseMonthFilterUtils'
@@ -23,6 +24,22 @@ describe('expenseMonthDateRange', () => {
     const { startDate, endDate } = expenseMonthDateRange(2026, '5')
     expect(startDate).toBe('2026-06-01')
     expect(endDate).toBe('2026-06-30')
+  })
+})
+
+describe('orderExpenseDateRange', () => {
+  it('moves the end date forward when the start date passes it', () => {
+    expect(orderExpenseDateRange('2026-11-13', '2026-11-12', 'start')).toEqual({
+      startDate: '2026-11-13',
+      endDate: '2026-11-13',
+    })
+  })
+
+  it('moves the start date back when the end date passes it', () => {
+    expect(orderExpenseDateRange('2026-11-13', '2026-11-12', 'end')).toEqual({
+      startDate: '2026-11-12',
+      endDate: '2026-11-12',
+    })
   })
 })
 

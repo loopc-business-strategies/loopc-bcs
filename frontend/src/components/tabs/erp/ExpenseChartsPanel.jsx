@@ -113,7 +113,7 @@ export default function ExpenseChartsPanel({
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.3rem' : '0.55rem', minHeight: 0, height: compact ? '100%' : undefined }}>
     {canExport ? (
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem', flexShrink: 0 }}>
-        {['pdf', 'png', 'xlsx'].map((format) => (
+        {['pdf', 'png'].map((format) => (
           <button
             key={format}
             type="button"

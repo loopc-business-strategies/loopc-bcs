@@ -60,6 +60,15 @@ export function expenseMonthDateRange(year, monthIndex = '') {
   return { startDate: formatYmd(start), endDate: formatYmd(end) }
 }
 
+/** Keep a manual register range valid when one date moves past the other. */
+export function orderExpenseDateRange(startDate, endDate, changed = 'start') {
+  const start = String(startDate || '')
+  const end = String(endDate || '')
+  if (!start || !end || start <= end) return { startDate: start, endDate: end }
+  if (changed === 'end') return { startDate: end, endDate: end }
+  return { startDate: start, endDate: start }
+}
+
 export function buildYearOptions(monthlyTrend = [], selectedYear) {
   const years = new Set(monthlyTrend.map((row) => String(row.year)).filter(Boolean))
   years.add(String(selectedYear || currentExpenseYear()))

@@ -137,6 +137,7 @@ export default function ExpenseDashboardModal({ dashboard, token, onClose, onOpe
   const {
     exportBusy,
     handleDownloadMonthlyReports,
+    handleDownloadExcel,
   } = useExpenseRegisterExports({
     token,
     year: yearFilter,
@@ -274,6 +275,7 @@ export default function ExpenseDashboardModal({ dashboard, token, onClose, onOpe
               showMonthFilter
               showExport={Boolean(token)}
               onDownloadMonthlyReports={handleDownloadMonthlyReports}
+              onDownloadExcel={handleDownloadExcel}
               exportBusy={exportBusy}
               onOpenLedgerEntry={onOpenLedgerEntry}
               scrollMaxHeight="50vh"

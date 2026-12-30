@@ -1,4 +1,4 @@
-import { downloadBlob, downloadCsv, downloadXlsxSheets } from './exportHelpers'
+import { downloadBlob } from './exportHelpers'
 import { loadPdfTools } from './lazyExportLibs'
 import { formatMoney } from '../../../utils/money'
 
@@ -36,33 +36,6 @@ export function buildExpenseChartExportMeta({
     lines,
     fileBase: `expenses-charts-${year || 'year'}-${stamp}`,
   }
-}
-
-export function buildExpenseChartWorkbookRows({
-  segments = [],
-  trend = [],
-  total = 0,
-  meta = {},
-} = {}) {
-  const categoryRows = [
-    ['Expense Breakdown'],
-    ...(meta.lines || []).map((line) => [line]),
-    ['Total', Number(total || 0)],
-    [],
-    ['Category', 'Percent', 'Amount'],
-    ...segments.map((seg) => [
-      seg.label || '',
-      `${Number(seg.pct || 0).toFixed(1)}%`,
-      Number(seg.value || 0),
-    ]),
-  ]
-  const monthlyRows = [
-    ['Monthly Trend'],
-    [],
-    ['Month', 'Amount'],
-    ...trend.map((row) => [row.label || row.month || '', Number(row.amount || 0)]),
-  ]
-  return { categoryRows, monthlyRows }
 }
 
 export function shortTrendMonth(row = {}) {
@@ -336,19 +309,6 @@ export async function exportExpenseCharts({
     throw new Error('No expense chart data to export.')
   }
   const fileBase = meta.fileBase || 'expenses-charts'
-  if (format === 'csv') {
-    const { categoryRows, monthlyRows } = buildExpenseChartWorkbookRows({ segments, trend, total, meta })
-    downloadCsv([...categoryRows, [], ...monthlyRows], `${fileBase}.csv`)
-    return
-  }
-  if (format === 'xlsx') {
-    const { categoryRows, monthlyRows } = buildExpenseChartWorkbookRows({ segments, trend, total, meta })
-    await downloadXlsxSheets([
-      { rows: categoryRows, sheetName: 'Breakdown' },
-      { rows: monthlyRows, sheetName: 'Monthly Trend' },
-    ], `${fileBase}.xlsx`)
-    return
-  }
 
   const canvas = renderExpenseChartsCanvas({
     segments,
