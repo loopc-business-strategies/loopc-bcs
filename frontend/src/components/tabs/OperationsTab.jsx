@@ -180,7 +180,9 @@ function LegacyOperationsTab({ tenantKey }) {
     }
   }, [token])
 
-  useEffect(() => { loadOpsProjects() }, [loadOpsProjects])
+  useEffect(() => {
+    if (activeTab === 'projects') loadOpsProjects()
+  }, [activeTab, loadOpsProjects])
 
   const loadProjectAssignees = useCallback(async () => {
     if (!token) return
@@ -252,7 +254,9 @@ function LegacyOperationsTab({ tenantKey }) {
     }
   }, [inventoryPage, inventorySearch, canEditInventory])
 
-  useEffect(() => { if (!floorOnly) loadInventory() }, [floorOnly, loadInventory])
+  useEffect(() => {
+    if (!floorOnly && activeTab === 'inventory') loadInventory()
+  }, [floorOnly, activeTab, loadInventory])
 
   function addSupplier(f) {
     setSuppliers(p => [...p, { id:Date.now(), name:f.name.trim(), cat:f.cat, od:f.od||'—', ed:f.ed||'—', ad:'—', qty:f.qty||'—', qr:'0', pay:'Not Paid', qc:'Pending', st:f.st, notes:f.notes||'—' }])

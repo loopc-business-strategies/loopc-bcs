@@ -73,6 +73,7 @@ describe('OperationsTab smoke', () => {
     expect(await screen.findByText('VAULT ROOM', { exact: false }, { timeout: 5000 })).toBeTruthy()
     await waitFor(() => expect(listOperationsEntries).toHaveBeenCalled(), { timeout: 5000 })
     expect(await screen.findByText(/Source of truth for the Production Dashboard/, {}, { timeout: 5000 })).toBeTruthy()
+    expect(getInventory).not.toHaveBeenCalled()
   })
 
   it('shows the FM tab with the pending count when the backend allows approving', async () => {

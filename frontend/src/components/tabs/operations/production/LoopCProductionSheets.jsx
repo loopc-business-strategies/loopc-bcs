@@ -112,7 +112,7 @@ export default function LoopCProductionSheets({ dashboardSource = true, mgFloorS
       })
       .catch(() => { if (mounted) setAlloyJobsByCode({}) })
     return () => { mounted = false }
-  }, [showLossLimits, token, entries])
+  }, [showLossLimits, token])
 
   const allRows = useMemo(() => {
     const mapped = (Array.isArray(entries) ? entries : []).map((entry) => {

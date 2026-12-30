@@ -689,10 +689,10 @@ function Dashboard() {
     metalHoldArmedRef.current = true
     holdLiveMetalRatesForDashboardReport()
   }
-  /** Keep Overview/ERP mounted after first visit to avoid full remount/refetch on return. */
+  /** Keep visited tabs mounted so returning to them does not remount and refetch. */
   const [visitedKeepAliveTabs, setVisitedKeepAliveTabs] = useState(() => {
     const initial = parseDashboardUrl(searchParams.toString(), null).activeTab
-    return new Set(initial === 'overview' || initial === 'erp' ? [initial] : [])
+    return new Set(initial ? [initial] : [])
   })
   const [chatUnread,   setChatUnread]   = useState(0)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
@@ -945,7 +945,7 @@ function Dashboard() {
   )
 
   useEffect(() => {
-    if (activeTab !== 'overview' && activeTab !== 'erp') return
+    if (!activeTab) return
     setVisitedKeepAliveTabs((prev) => {
       if (prev.has(activeTab)) return prev
       const next = new Set(prev)
@@ -1188,10 +1188,10 @@ function Dashboard() {
   useEffect(() => {
     if (!token) return undefined
     const likely = activeTab === 'overview'
-      ? ['erp', 'chat', 'hr']
+      ? ['erp', 'chat', 'hr', 'operations', 'finance', 'sales']
       : activeTab === 'erp'
-        ? ['chat', 'overview']
-        : ['overview', 'erp']
+        ? ['chat', 'overview', 'operations']
+        : ['overview', 'erp', 'operations', 'hr', 'finance']
     const run = () => likely.forEach((id) => prefetchTabChunk(id))
     if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
       const idleId = window.requestIdleCallback(run, { timeout: 2500 })
@@ -1860,45 +1860,25 @@ function Dashboard() {
           className={`flex-1 flex flex-col min-h-0 ${activeTab === 'chat' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}
           style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}
         >
-          {visitedKeepAliveTabs.has('overview') && (
-            <div
-              className="flex-1 min-h-0"
-              style={{
-                display: activeTab === 'overview' ? 'flex' : 'none',
-                flexDirection: 'column',
-                padding: '1.5rem',
-                boxSizing: 'border-box',
-              }}
-              aria-hidden={activeTab !== 'overview'}
-            >
-              {renderTabContent('overview', navigateToTab, buildTabHref, setChatUnread, erpSubTab, chatTabRealtimeProps, erpTabRealtimeProps, tabRenderOptions)}
-            </div>
-          )}
-          {visitedKeepAliveTabs.has('erp') && (
-            <div
-              className="flex-1 min-h-0"
-              style={{
-                display: activeTab === 'erp' ? 'flex' : 'none',
-                flexDirection: 'column',
-                padding: '1.5rem',
-                boxSizing: 'border-box',
-              }}
-              aria-hidden={activeTab !== 'erp'}
-            >
-              {renderTabContent('erp', navigateToTab, buildTabHref, setChatUnread, erpSubTab, chatTabRealtimeProps, erpTabRealtimeProps, tabRenderOptions)}
-            </div>
-          )}
-          {activeTab !== 'overview' && activeTab !== 'erp' && (
-            activeTab === 'chat' ? (
-              <div className="flex-1 min-h-0 flex flex-col">
-                {renderTabContent(activeTab, navigateToTab, buildTabHref, setChatUnread, erpSubTab, chatTabRealtimeProps, erpTabRealtimeProps, tabRenderOptions)}
-              </div>
-            ) : (
-              <div className="flex-1 min-h-0" style={{ padding: '1.5rem', boxSizing: 'border-box' }}>
-                {renderTabContent(activeTab, navigateToTab, buildTabHref, setChatUnread, erpSubTab, chatTabRealtimeProps, erpTabRealtimeProps, tabRenderOptions)}
+          {Array.from(visitedKeepAliveTabs).map((tabId) => {
+            const isActive = activeTab === tabId
+            const isChat = tabId === 'chat'
+            return (
+              <div
+                key={tabId}
+                className={isChat ? 'flex-1 min-h-0 flex flex-col' : 'flex-1 min-h-0'}
+                style={{
+                  display: isActive ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  padding: isChat ? 0 : '1.5rem',
+                  boxSizing: 'border-box',
+                }}
+                aria-hidden={!isActive}
+              >
+                {renderTabContent(tabId, navigateToTab, buildTabHref, setChatUnread, erpSubTab, chatTabRealtimeProps, erpTabRealtimeProps, tabRenderOptions)}
               </div>
             )
-          )}
+          })}
         </main>
 
       </div>

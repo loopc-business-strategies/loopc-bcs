@@ -776,7 +776,7 @@ export async function fetchAllOperationsEntries(listEntries, params = {}) {
   let guard = 0
   while (hasMore && guard < 50) {
     guard += 1
-    const res = await listEntries({ ...params, limit: pageSize, skip, includeCount: 1 })
+    const res = await listEntries({ ...params, limit: pageSize, skip })
     const list = res?.entries || res?.items || res?.data || (Array.isArray(res) ? res : [])
     const chunk = Array.isArray(list) ? list : []
     all.push(...chunk)

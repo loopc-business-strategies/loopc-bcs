@@ -181,11 +181,23 @@ function createApp() {
     if (hardwareIngestPaths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
       return true
     }
-    // ERP dashboard tabs load many reference GETs on open; counting them toward the
-    // global limit causes 429 "Too many requests" during normal voucher/ledger use.
+    // Dashboard tabs load many reference GETs on open; counting them toward the
+    // global limit causes 429 "Too many requests" during normal module use.
     if (req.method === 'GET' && (
       path.startsWith('/api/erp-accounting/')
-      || path === '/api/messages/latest'
+      || path.startsWith('/api/erp/')
+      || path.startsWith('/api/hr')
+      || path.startsWith('/api/finance')
+      || path.startsWith('/api/projects')
+      || path.startsWith('/api/mg-floor')
+      || path.startsWith('/api/operations')
+      || path.startsWith('/api/compliance')
+      || path.startsWith('/api/attendance')
+      || path.startsWith('/api/notifications')
+      || path.startsWith('/api/sales')
+      || path.startsWith('/api/training')
+      || path.startsWith('/api/messages')
+      || path === '/api/auth/users'
     )) {
       return true
     }

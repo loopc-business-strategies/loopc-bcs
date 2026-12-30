@@ -229,6 +229,13 @@ describe('Dashboard navigation behavior', () => {
 
     fireEvent.click(hrLink)
     expect(await screen.findByText('hr-tab')).toBeTruthy()
+
+    const overviewLink = await screen.findByRole('link', { name: 'Overview' })
+    fireEvent.click(overviewLink)
+    expect(await screen.findByText('overview-tab')).toBeTruthy()
+    fireEvent.click(hrLink)
+    expect(await screen.findByText('hr-tab')).toBeTruthy()
+    expect(screen.getByText('overview-tab')).toBeTruthy()
   })
 
   it('sidebar chat link navigates in the same tab', async () => {
