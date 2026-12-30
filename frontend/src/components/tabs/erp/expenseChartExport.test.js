@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildExpenseChartExportMeta, buildExpenseChartWorkbookRows, chooseTrendLabelMode, resolveChartColor, shortTrendMonth } from './expenseChartExport'
+import { buildExpenseChartExportMeta, buildExpenseChartWorkbookRows, chooseTrendLabelMode, isTrendBarActive, resolveChartColor, shortTrendMonth } from './expenseChartExport'
 
 describe('expense chart export', () => {
   it('builds category and monthly rows without transaction lines', () => {
@@ -29,5 +29,12 @@ describe('expense chart export', () => {
     expect(chooseTrendLabelMode(90).useShortMonth).toBe(false)
     expect(chooseTrendLabelMode(40).useCompactAmount).toBe(true)
     expect(chooseTrendLabelMode(90).useCompactAmount).toBe(false)
+  })
+
+  it('highlights the peak month unless a month is selected', () => {
+    expect(isTrendBarActive({ monthIndex: 11 }, { peakMonthIndex: 11 })).toBe(true)
+    expect(isTrendBarActive({ monthIndex: 6 }, { peakMonthIndex: 11 })).toBe(false)
+    expect(isTrendBarActive({ monthIndex: 6 }, { selectedMonthIndex: 6, peakMonthIndex: 11 })).toBe(true)
+    expect(isTrendBarActive({ monthIndex: 11 }, { selectedMonthIndex: 6, peakMonthIndex: 11 })).toBe(false)
   })
 })

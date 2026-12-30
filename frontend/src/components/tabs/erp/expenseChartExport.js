@@ -127,12 +127,34 @@ function drawDonut(ctx, segments, total, cx, cy, radius, stroke) {
   })
 }
 
+export function resolveTrendBarColors() {
+  if (typeof document === 'undefined') {
+    return { active: '#9A3412', inactive: 'rgba(154, 52, 18, 0.22)' }
+  }
+  const styles = getComputedStyle(document.documentElement)
+  const active = styles.getPropertyValue('--purple').trim()
+    || styles.getPropertyValue('--brand-dark').trim()
+    || '#9A3412'
+  const rgb = styles.getPropertyValue('--purple-rgb').trim()
+    || styles.getPropertyValue('--brand-rgb').trim()
+    || '154, 52, 18'
+  return { active, inactive: `rgba(${rgb}, 0.22)` }
+}
+
+export function isTrendBarActive(row = {}, { selectedMonthIndex = -1, peakMonthIndex = -1 } = {}) {
+  const rowMonthIndex = row.monthIndex ?? -1
+  if (selectedMonthIndex >= 0) return rowMonthIndex === selectedMonthIndex
+  return peakMonthIndex >= 0 && rowMonthIndex === peakMonthIndex
+}
+
 export function renderExpenseChartsCanvas({
   segments = [],
   trend = [],
   total = 0,
   currencyCode = 'USD',
   meta = {},
+  selectedMonthIndex = -1,
+  peakMonthIndex = -1,
 } = {}) {
   const width = 1120
   const legendRows = Math.max(segments.length, 1)
@@ -164,7 +186,7 @@ export function renderExpenseChartsCanvas({
   ctx.fillStyle = '#111827'
   ctx.font = '700 18px Helvetica, Arial, sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText(fitCanvasText(ctx, formatMoney(total, currencyCode), 120), donutX, donutY - 2)
+  ctx.fillText(fitCanvasText(ctx, formatMoney(total, currencyCode), 150), donutX, donutY - 2)
   ctx.fillStyle = '#6B7280'
   ctx.font = '600 12px Helvetica, Arial, sans-serif'
   ctx.fillText('Total', donutX, donutY + 16)
@@ -216,6 +238,13 @@ export function renderExpenseChartsCanvas({
   ctx.font = '11px Helvetica, Arial, sans-serif'
   const useShortMonth = trend.some((row) => ctx.measureText(fullTrendMonth(row)).width > slot - 10)
   const amountGap = 8
+  const barColors = resolveTrendBarColors()
+  const peakRow = trend.reduce((best, row) => (
+    Number(row.amount || 0) > Number(best.amount || 0) ? row : best
+  ), trend[0] || { amount: 0, monthIndex: -1 })
+  const resolvedPeak = peakMonthIndex >= 0
+    ? peakMonthIndex
+    : (Number(peakRow.amount || 0) > 0 ? (peakRow.monthIndex ?? -1) : -1)
 
   trend.forEach((row, index) => {
     const amount = Number(row.amount || 0)
@@ -224,7 +253,8 @@ export function renderExpenseChartsCanvas({
     const barWidth = Math.min(36, Math.max(14, slot * 0.34))
     const plotHeight = chartBottom - chartTop - 18
     const barHeight = Math.max((amount / maxAmount) * plotHeight, amount > 0 ? 8 : 3)
-    ctx.fillStyle = '#1E3A8A'
+    const active = isTrendBarActive(row, { selectedMonthIndex, peakMonthIndex: resolvedPeak })
+    ctx.fillStyle = active && amount > 0 ? barColors.active : barColors.inactive
     ctx.fillRect(center - barWidth / 2, chartBottom - barHeight, barWidth, barHeight)
 
     const fullAmount = compactTrendAmount(amount, currencyCode)
@@ -282,6 +312,8 @@ export async function exportExpenseCharts({
   total = 0,
   currencyCode = 'USD',
   meta = {},
+  selectedMonthIndex = -1,
+  peakMonthIndex = -1,
 } = {}) {
   if (!segments.length && !trend.length) {
     throw new Error('No expense chart data to export.')
@@ -301,7 +333,15 @@ export async function exportExpenseCharts({
     return
   }
 
-  const canvas = renderExpenseChartsCanvas({ segments, trend, total, currencyCode, meta })
+  const canvas = renderExpenseChartsCanvas({
+    segments,
+    trend,
+    total,
+    currencyCode,
+    meta,
+    selectedMonthIndex,
+    peakMonthIndex,
+  })
   if (format === 'png') {
     downloadBlob(await canvasToBlob(canvas), `${fileBase}.png`)
     return

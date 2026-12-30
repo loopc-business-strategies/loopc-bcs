@@ -99,6 +99,8 @@ export default function ExpenseChartsPanel({
         total: displayTotal,
         currencyCode: baseCurrencyCode,
         meta: buildExpenseChartExportMeta(exportMeta),
+        selectedMonthIndex,
+        peakMonthIndex,
       })
     } catch (error) {
       window.alert(error?.message || 'Failed to export expense charts')
