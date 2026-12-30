@@ -192,7 +192,6 @@ function MarginsWidget({
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 3000, pointerEvents: 'none' }}>
           <div
-            onClick={() => setShowModal(false)}
             style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,0.18)', backdropFilter: 'blur(1px)', pointerEvents: 'all' }}
           />
           <div

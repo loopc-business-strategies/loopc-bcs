@@ -1165,7 +1165,6 @@ function HrPlainPasswordModal({ open, username, plainPassword, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="hr-auth-secret-title"
-      onClick={onClose}
     >
       <div
         className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl"
@@ -1234,7 +1233,7 @@ function HrChangeUsernameModal({ open, currentUsername, busy, onClose, onSave })
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true">
       <form
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
@@ -1301,7 +1300,7 @@ function HrResetPasswordModal({ open, busy, onClose, onSave }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true">
       <form
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}

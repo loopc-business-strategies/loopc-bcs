@@ -140,7 +140,7 @@ export function MTA(props) { return <textarea {...props} style={{ ...IS, resize:
 export function Modal({ title, sub, onClose, onSave, saveLabel = 'Save', wide, children }) {
   return (
     <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.65)', zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', backdropFilter:'blur(8px)' }}
-      onClick={e => e.target === e.currentTarget && onClose()}>
+      >
       <div style={{ background:'#ffffff', border:`1px solid ${C.border2}`, borderRadius:14, padding:24, width: wide ? 720 : 560, maxWidth:'94vw', maxHeight:'88vh', overflowY:'auto', position:'relative' }}>
         <div style={{ position:'absolute', top:0, left:0, width:3, height:'100%', background:C.grad, borderRadius:'14px 0 0 14px' }} />
         <button onClick={onClose} style={{ position:'absolute', top:14, right:16, background:'none', border:'none', color:C.t3, fontSize:18, cursor:'pointer' }}>✕</button>

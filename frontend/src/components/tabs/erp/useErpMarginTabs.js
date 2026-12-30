@@ -330,12 +330,10 @@ export function useErpMarginContextMenuDismissal({
     const handleEscape = (event) => {
       if (event.key === 'Escape') closeMenu()
     }
-    window.addEventListener('click', closeMenu)
     window.addEventListener('resize', closeMenu)
     window.addEventListener('scroll', closeMenu, true)
     window.addEventListener('keydown', handleEscape)
     return () => {
-      window.removeEventListener('click', closeMenu)
       window.removeEventListener('resize', closeMenu)
       window.removeEventListener('scroll', closeMenu, true)
       window.removeEventListener('keydown', handleEscape)

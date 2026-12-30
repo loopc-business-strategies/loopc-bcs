@@ -59,7 +59,6 @@ export default function ERPPeriodClosingTab({ C }) {
     isResizing: periodModalResizing,
     beginDrag: beginPeriodModalDrag,
     beginResize: beginPeriodModalResize,
-    canCloseOnBackdropClick: canClosePeriodModalOnBackdrop,
   } = useFloatingModalChrome({
     open: Boolean(modal),
     persistKey: 'erp-period-closing',
@@ -239,9 +238,6 @@ export default function ERPPeriodClosingTab({ C }) {
             justifyContent: 'center',
             zIndex: 80,
             padding: '1rem',
-          }}
-          onClick={() => {
-            if (!busy && canClosePeriodModalOnBackdrop()) setModal(null)
           }}
         >
           <div

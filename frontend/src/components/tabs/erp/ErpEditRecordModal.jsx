@@ -38,7 +38,6 @@ export default function ErpEditRecordModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open,
     persistKey: `erp-edit-${String(editState?.type || 'record')}`,
@@ -67,7 +66,6 @@ export default function ErpEditRecordModal({
         zIndex: 60,
         padding: '1rem',
       }}
-      onClick={() => { if (canCloseOnBackdropClick()) onClose() }}
     >
       <div
         ref={panelRef}

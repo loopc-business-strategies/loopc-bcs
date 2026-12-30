@@ -76,7 +76,6 @@ export default function AttendanceStatusModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="attendance-status-modal-title"
-      onClick={onClose}
     >
       <div
         className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"

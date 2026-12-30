@@ -129,7 +129,6 @@ export default function ChartOfAccountsTree({ canManageAccounts, onOpenSummary }
 
   // context menu
   const [ctxMenu, setCtxMenu] = useState(null) // { x, y, node }
-  const ctxRef = useRef(null)
 
   // modal
   const [modal, setModal]     = useState(null) // { mode:'add'|'edit'|'move', node, action }
@@ -276,14 +275,14 @@ export default function ChartOfAccountsTree({ canManageAccounts, onOpenSummary }
     }
   }, [modalDrag])
 
-  // ── close context menu on outside click ──────────────────────────────────────
   useEffect(() => {
-    const handler = e => {
-      if (ctxRef.current && !ctxRef.current.contains(e.target)) setCtxMenu(null)
+    if (!ctxMenu) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setCtxMenu(null)
     }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [ctxMenu])
 
   // ── auto-expand parents when searching ───────────────────────────────────────
   useEffect(() => {
@@ -846,7 +845,6 @@ export default function ChartOfAccountsTree({ canManageAccounts, onOpenSummary }
       {/* ── CONTEXT MENU ────────────────────────────────────────────────────── */}
       {ctxMenu && (
         <div
-          ref={ctxRef}
           style={{
             position: 'fixed', left: ctxMenu.x, top: ctxMenu.y,
             background: '#FFFFFF', border: '1px solid #E5E7EB',

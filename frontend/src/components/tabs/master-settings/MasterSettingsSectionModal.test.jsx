@@ -58,7 +58,7 @@ describe('MasterSettingsSectionModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('calls onClose when backdrop is clicked', () => {
+  it('stays open when the backdrop is clicked', () => {
     const onClose = vi.fn()
     const { container } = render(
       <MasterSettingsSectionModal open onClose={onClose} title="Voucher Settings">
@@ -67,7 +67,8 @@ describe('MasterSettingsSectionModal', () => {
     )
     const backdrop = container.firstChild
     fireEvent.click(backdrop)
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Voucher Settings' })).toBeTruthy()
   })
 
   it('does not close when backdrop is clicked immediately after resize ends', () => {

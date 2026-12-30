@@ -70,7 +70,7 @@ export default function ERPReportsTab({
   setVoucherSource,
   modalBackdropStyle,
   modalCardStyle,
-  voucherSourceLoading,
+  voucherSourceLoading: _voucherSourceLoading,
   handleOpenVoucherSource,
   handleJumpToTransaction,
   baseCurrencyCode = 'USD',
@@ -1053,7 +1053,7 @@ export default function ERPReportsTab({
           {loading && <p style={{ color: C.inkSoft, marginTop: '0.8rem' }}>Loading report data...</p>}
 
           {voucherSource && (
-            <div style={modalBackdropStyle} onClick={() => !voucherSourceLoading && setVoucherSource(null)}>
+            <div style={modalBackdropStyle}>
               <div style={{ ...modalCardStyle, width: 'min(760px, 100%)' }} onClick={(e) => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
                   <div>
@@ -1109,7 +1109,7 @@ export default function ERPReportsTab({
         </div>
       )}
       {reportOptionsOpen && (
-        <div style={modalBackdropStyle} onClick={() => setReportOptionsOpen(false)}>
+        <div style={modalBackdropStyle}>
           <div
             style={{ ...modalCardStyle, width: 'min(420px, 100%)', background: '#F3F7F4' }}
             onClick={(event) => event.stopPropagation()}

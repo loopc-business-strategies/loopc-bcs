@@ -170,9 +170,7 @@ export function useFloatingModalChrome({
     }, 0)
   }, [stopInteraction])
 
-  const canCloseOnBackdropClick = useCallback(() => (
-    !suppressBackdropCloseRef.current && !isDragging && !isResizing
-  ), [isDragging, isResizing])
+  const canCloseOnBackdropClick = useCallback(() => false, [])
 
   useEffect(() => {
     if (open) return undefined

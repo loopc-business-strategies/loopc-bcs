@@ -13,7 +13,6 @@ export default function ErpMappingTestModal({ open, testMapping, colors, onClose
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open: Boolean(open && testMapping),
     persistKey: 'erp-mapping-test',
@@ -41,7 +40,6 @@ export default function ErpMappingTestModal({ open, testMapping, colors, onClose
         zIndex: 60,
         padding: '1rem',
       }}
-      onClick={() => { if (canCloseOnBackdropClick()) onClose() }}
     >
       <div
         ref={panelRef}

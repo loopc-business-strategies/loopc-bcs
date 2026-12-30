@@ -233,7 +233,7 @@ export default function EmployeePayslipModal({
 
   return (
     <div className="fixed inset-0 z-[980] flex items-end justify-center bg-slate-900/40 p-4 sm:items-center sm:p-6" role="dialog" aria-modal="true">
-      <button type="button" className="absolute inset-0 cursor-default" aria-label={t('close')} onClick={onClose} />
+      <div className="absolute inset-0" aria-hidden="true" />
       <div className="relative z-10 flex max-h-[90vh] w-full max-w-lg min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl sm:max-w-xl">
         <button
           type="button"

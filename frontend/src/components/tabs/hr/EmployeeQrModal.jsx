@@ -82,7 +82,6 @@ export function SingleEmployeeQrModal({ badge, onClose, onRevoke, revoking, onRe
       role="dialog"
       aria-modal="true"
       aria-label="Employee QR Badge"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         style={{
@@ -242,7 +241,6 @@ export function BulkEmployeeQrModal({ badges, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Bulk Employee QR Badges"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         style={{
@@ -369,7 +367,6 @@ export function QrAttendanceScanModal({ open, onClose, token, onScanned }) {
       role="dialog"
       aria-modal="true"
       aria-label="QR Attendance Scanner"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         style={{

@@ -103,16 +103,9 @@ function LegalDocumentsCard({ canEdit, showToast }) {
   useEffect(() => {
     if (!folderContextMenu) return undefined
     const onKey = (e) => { if (e.key === 'Escape') setFolderContextMenu(null) }
-    const onDown = (e) => {
-      const t = e.target
-      if (t && typeof t.closest === 'function' && t.closest('[data-legal-folder-context-menu]')) return
-      setFolderContextMenu(null)
-    }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('mousedown', onDown, true)
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('mousedown', onDown, true)
     }
   }, [folderContextMenu])
 
@@ -846,7 +839,6 @@ function LegalDocumentsCard({ canEdit, showToast }) {
             padding: 16,
             backdropFilter: 'blur(6px)',
           }}
-          onClick={(ev) => { if (ev.target === ev.currentTarget) closePreview() }}
           role="presentation"
         >
           <div

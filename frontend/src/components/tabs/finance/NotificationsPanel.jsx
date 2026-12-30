@@ -6,7 +6,7 @@ export function NotificationsPanel({ open, onClose, notifications, onAck, onDism
 
   return (
     <>
-      <div className={`notif-overlay${open?' open':''}`} onClick={onClose} />
+      <div className={`notif-overlay${open?' open':''}`} />
       <div className={`notif-panel${open?' open':''}`}>
         <div className="np-header">
           <div className="np-title">

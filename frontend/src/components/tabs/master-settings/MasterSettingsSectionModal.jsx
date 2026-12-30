@@ -17,7 +17,6 @@ function MasterSettingsSectionModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useMasterSettingsModalChrome({
     open,
     wide,
@@ -40,9 +39,6 @@ function MasterSettingsSectionModal({
 
   return (
     <div
-      onClick={(event) => {
-        if (event.target === event.currentTarget && canCloseOnBackdropClick()) onClose()
-      }}
       style={{
         position: 'fixed',
         inset: 0,

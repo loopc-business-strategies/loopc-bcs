@@ -510,7 +510,6 @@ function EmployeeForm({
         type="button"
         aria-label={t('closeEmployeeDrawer')}
         className={`absolute inset-0 bg-slate-950/40 backdrop-blur-[1px] transition-opacity duration-300 ${entered ? 'opacity-100' : 'opacity-0'}`}
-        onClick={onCancel}
       />
       <aside
         className={`relative flex h-full w-full max-w-[560px] flex-col border-l border-slate-200 bg-white transition-transform duration-300 ease-out ${entered ? 'translate-x-0' : 'translate-x-full'}`}
@@ -2290,7 +2289,6 @@ function HrUnlockModal({ open, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="hr-unlock-title"
-      onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}

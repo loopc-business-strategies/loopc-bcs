@@ -22,7 +22,6 @@ function StatementPreviewModal({
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open,
     persistKey: 'erp-statement-preview',
@@ -62,7 +61,6 @@ function StatementPreviewModal({
 
   return (
     <div
-      onClick={(e) => { if (e.target === e.currentTarget && canCloseOnBackdropClick()) onClose() }}
       style={{
         position: 'fixed',
         inset: 0,

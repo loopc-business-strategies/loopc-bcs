@@ -5,7 +5,6 @@ function ModalOverlay({ open, onClose, title, sub, children, wide = false }) {
   if (!open) return null
   return (
     <div
-      onClick={(e) => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed',
         inset: 0,

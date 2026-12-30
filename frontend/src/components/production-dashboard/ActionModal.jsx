@@ -24,7 +24,7 @@ export default function ActionModal({
   if (!open) return null
 
   return (
-    <div className="pd-modal-backdrop" role="presentation" onClick={() => !busy && onClose?.()}>
+    <div className="pd-modal-backdrop" role="presentation">
       <div
         className="pd-modal"
         role="dialog"

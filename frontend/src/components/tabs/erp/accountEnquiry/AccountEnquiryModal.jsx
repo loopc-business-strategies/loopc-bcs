@@ -22,10 +22,8 @@ export default function AccountEnquiryModal({
   enquiryModalOffset,
   enquiryModalSize,
   enquiryModalDrag,
-  enquiryModalResizing,
   beginEnquiryModalDrag,
   beginEnquiryModalResize,
-  canCloseEnquiryOnBackdropClick,
   enquiryLoading,
   accountEnquiryCode,
   setAccountEnquiryCode,
@@ -199,12 +197,8 @@ export default function AccountEnquiryModal({
   if (!open) return null
   const panelW = Number(enquiryModalSize?.width) || 1100
   const panelH = Number(enquiryModalSize?.height) || Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.9)
-  const closeOnBackdrop = typeof canCloseEnquiryOnBackdropClick === 'function'
-    ? canCloseEnquiryOnBackdropClick()
-    : !(enquiryModalDrag?.active || enquiryModalResizing)
   return (
         <div
-          onClick={(e) => { if (e.target === e.currentTarget && closeOnBackdrop) onClose() }}
           style={{ position: 'fixed', inset: 0, background: enquiryBackdropColor, transition: 'background 120ms ease', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}
         >
           <div style={{
@@ -270,9 +264,6 @@ export default function AccountEnquiryModal({
                         setEnquiryStatus({ type: '', message: '' })
                       }}
                       onFocus={() => setShowEnquiryLookupMenu(true)}
-                      onBlur={() => {
-                        window.setTimeout(() => setShowEnquiryLookupMenu(false), 120)
-                      }}
                       onKeyDown={handleModalLookupKeyDown}
                       placeholder="Type account code or pick from dropdown"
                       autoComplete="off"

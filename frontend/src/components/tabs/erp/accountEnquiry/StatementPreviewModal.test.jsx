@@ -68,7 +68,7 @@ describe('StatementPreviewModal', () => {
     expect(screen.getByText('Statement of Account')).toBeTruthy()
   })
 
-  it('calls onClose when backdrop is clicked without dragging', () => {
+  it('stays open when the backdrop is clicked without dragging', () => {
     const onClose = vi.fn()
     const { container } = render(
       <StatementPreviewModal
@@ -80,6 +80,7 @@ describe('StatementPreviewModal', () => {
       />,
     )
     fireEvent.click(container.firstChild)
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('Statement of Account')).toBeTruthy()
   })
 })

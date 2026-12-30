@@ -60,7 +60,6 @@ export default function ExpenseDashboardModal({ dashboard, token, onClose, onOpe
     isResizing,
     beginDrag,
     beginResize,
-    canCloseOnBackdropClick,
   } = useFloatingModalChrome({
     open: true,
     persistKey: 'erp-expense-dashboard',
@@ -159,7 +158,6 @@ export default function ExpenseDashboardModal({ dashboard, token, onClose, onOpe
   return (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 3200, background: backdropColor, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem' }}
-      onClick={() => { if (canCloseOnBackdropClick()) onClose() }}
     >
       <div
         ref={panelRef}

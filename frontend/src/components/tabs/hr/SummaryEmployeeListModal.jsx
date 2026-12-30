@@ -102,7 +102,6 @@ export default function SummaryEmployeeListModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="summary-employee-modal-title"
-      onClick={onClose}
     >
       <div
         className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"

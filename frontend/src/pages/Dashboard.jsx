@@ -710,9 +710,6 @@ function Dashboard() {
   const [pendingErpEnquiryAccountCode, setPendingErpEnquiryAccountCode] = useState(null)
   /** `{ ledgerId, referenceId, docNo, referenceType }` — opens exact JV in Ledger. */
   const [pendingErpJvJump, setPendingErpJvJump] = useState(null)
-  const langMenuRef = useRef(null)
-  const notifMenuRef = useRef(null)
-  const accountMenuRef = useRef(null)
   const overviewSearchOpenerRef = useRef(null)
   const onBindOverviewSearch = useCallback((fn) => {
     overviewSearchOpenerRef.current = fn
@@ -1078,46 +1075,12 @@ function Dashboard() {
     return () => window.removeEventListener('resize', handleResize)
   }, [DESKTOP_MIN_WIDTH])
 
-  // Close language menu when clicking outside
-  useEffect(() => {
-    if (!langMenuOpen) return
-    const handler = (e) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target)) {
-        setLangMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [langMenuOpen])
-
-  useEffect(() => {
-    if (!notifOpen) return
-    const handler = (e) => {
-      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
-        setNotifOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [notifOpen])
-
   // Warm ERP/voucher chunks while the bell is open so a click opens instantly.
   useEffect(() => {
     if (!notifOpen) return
     prefetchTabChunk('erp')
     prefetchTabChunk('vouchers')
   }, [notifOpen])
-
-  useEffect(() => {
-    if (!accountMenuOpen) return
-    const handler = (e) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
-        setAccountMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [accountMenuOpen])
 
   useEffect(() => {
     if (!user) return undefined
@@ -1482,9 +1445,10 @@ function Dashboard() {
       <>
       {/* Mobile overlay */}
       {sidebarOpen && !isDesktop && (
-        <div className="fixed inset-0 z-40 lg:hidden"
+        <div
+          className="fixed inset-0 z-40 lg:hidden"
           style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(2px)' }}
-          onClick={closeSidebar} />
+        />
       )}
       </>
       )}
@@ -1571,7 +1535,7 @@ function Dashboard() {
               )}
 
               {/* Notification dropdown */}
-              <div className="relative" ref={notifMenuRef}>
+              <div className="relative">
                 <button
                   type="button"
                   aria-label={t('notifications')}
@@ -1755,7 +1719,7 @@ function Dashboard() {
               </div>
 
               {/* Language switcher */}
-              <div className="relative shrink-0 overflow-visible" ref={langMenuRef}>
+              <div className="relative shrink-0 overflow-visible">
                 <button
                   onClick={() => setLangMenuOpen(v => !v)}
                   title={t('language')}
@@ -1821,7 +1785,7 @@ function Dashboard() {
               </div>
 
               {/* Account dropdown */}
-              <div className="relative shrink-0 overflow-visible" ref={accountMenuRef}>
+              <div className="relative shrink-0 overflow-visible">
                 <button
                   type="button"
                   onClick={() => setAccountMenuOpen((v) => !v)}

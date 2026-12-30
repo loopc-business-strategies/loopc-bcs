@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MONTH_OPTIONS, areAllMonthsSelected, normalizeFilterMonths, normalizeFilterYear, selectAllMonths } from './erpListFilters'
 
 export default function ErpMonthYearFilter({
@@ -9,7 +9,6 @@ export default function ErpMonthYearFilter({
   inputStyle,
   yearLabel = 'Year',
 }) {
-  const containerRef = useRef(null)
   const [monthMenuOpen, setMonthMenuOpen] = useState(false)
   const currentYear = new Date().getFullYear()
   const selectedMonths = normalizeFilterMonths(months)
@@ -44,13 +43,11 @@ export default function ErpMonthYearFilter({
 
   useEffect(() => {
     if (!monthMenuOpen) return undefined
-    const onDocumentPointerDown = (event) => {
-      if (!containerRef.current?.contains(event.target)) {
-        setMonthMenuOpen(false)
-      }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMonthMenuOpen(false)
     }
-    document.addEventListener('pointerdown', onDocumentPointerDown)
-    return () => document.removeEventListener('pointerdown', onDocumentPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [monthMenuOpen])
 
   return (
@@ -68,7 +65,7 @@ export default function ErpMonthYearFilter({
           ))}
         </select>
       </label>
-      <div ref={containerRef} style={{ position: 'relative', display: 'grid', gap: '0.2rem', fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>
+      <div style={{ position: 'relative', display: 'grid', gap: '0.2rem', fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>
         Months
         <button
           type="button"

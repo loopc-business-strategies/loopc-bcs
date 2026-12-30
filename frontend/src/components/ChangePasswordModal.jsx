@@ -52,9 +52,6 @@ export default function ChangePasswordModal({ onClose, onSuccess }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-password-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !saving) onClose?.()
-      }}
     >
       <form
         onSubmit={handleSubmit}

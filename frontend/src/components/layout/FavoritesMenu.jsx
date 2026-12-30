@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
 import { navigateFromNavItemId, resolveNavItemPresentation } from '../../utils/navItemPresentation'
 
@@ -44,8 +44,6 @@ export default function FavoritesMenu({
   const [open, setOpen] = useState(false)
   const [dragIndex, setDragIndex] = useState(null)
   const [dropIndex, setDropIndex] = useState(null)
-  const rootRef = useRef(null)
-
   const favoriteRows = useMemo(() => (
     (favorites || [])
       .map((f) => resolveNavItemPresentation(f.navItemId, navItems))
@@ -61,16 +59,11 @@ export default function FavoritesMenu({
 
   useEffect(() => {
     if (!open) return undefined
-    const onDoc = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
-    }
     const onKey = (event) => {
       if (event.key === 'Escape') setOpen(false)
     }
-    document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('mousedown', onDoc)
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
@@ -104,7 +97,7 @@ export default function FavoritesMenu({
   }
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative">
       <button
         type="button"
         className="topbar-icon-btn"

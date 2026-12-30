@@ -131,7 +131,7 @@ export function Table({ headers, rows, children, className = '', title, subtitle
 
 export function Modal({ title, onClose, children, width = 500, footer }) {
   return (
-    <div className="modal-overlay open" onClick={onClose} role="presentation">
+    <div className="modal-overlay open" role="presentation">
       <div
         className="modal-box"
         style={{ width: '100%', maxWidth: width }}
@@ -153,7 +153,7 @@ export function Modal({ title, onClose, children, width = 500, footer }) {
 
 export function Drawer({ title, onClose, children, width = 420, footer }) {
   return (
-    <div className="modal-overlay open" onClick={onClose} role="presentation">
+    <div className="modal-overlay open" role="presentation">
       <div
         className="drawer-panel"
         style={{ width: 'min(100%, ' + width + 'px)' }}

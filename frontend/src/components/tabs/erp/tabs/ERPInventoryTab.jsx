@@ -1013,9 +1013,6 @@ export default function ERPInventoryTab({
                 justifyContent: 'center',
                 padding: '1rem',
               }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget && productChrome.canCloseOnBackdropClick()) resetInventoryProductForm()
-              }}
             >
               <form
                 ref={productChrome.panelRef}
@@ -1278,9 +1275,6 @@ export default function ERPInventoryTab({
                 alignItems: 'center',
                 justifyContent: 'center',
                 padding: '1rem',
-              }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget && mappingChrome.canCloseOnBackdropClick()) resetInventoryMappingForm()
               }}
             >
               <form

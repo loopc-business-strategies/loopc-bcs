@@ -643,7 +643,6 @@ export default function TabAllocate({ showToast, tenantKey = 'mg' }) {
             position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
           }}
-          onClick={closeAllocate}
           onKeyDown={(e) => { if (e.key === 'Escape') closeAllocate() }}
         >
           <div
@@ -701,7 +700,6 @@ export default function TabAllocate({ showToast, tenantKey = 'mg' }) {
             position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
           }}
-          onClick={closeMetalOut}
           onKeyDown={(e) => { if (e.key === 'Escape') closeMetalOut() }}
         >
           <div
@@ -986,7 +984,6 @@ export default function TabAllocate({ showToast, tenantKey = 'mg' }) {
             position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
           }}
-          onClick={() => closeAddMetal()}
           onKeyDown={(e) => { if (e.key === 'Escape') closeAddMetal() }}
         >
           <div
@@ -1089,7 +1086,6 @@ export default function TabAllocate({ showToast, tenantKey = 'mg' }) {
             position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
           }}
-          onClick={() => closeFinishedTransfer()}
           onKeyDown={(e) => { if (e.key === 'Escape') closeFinishedTransfer() }}
         >
           <div
