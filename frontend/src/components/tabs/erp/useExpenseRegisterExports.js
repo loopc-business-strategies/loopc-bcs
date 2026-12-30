@@ -16,7 +16,7 @@ export function useExpenseRegisterExports({
 }) {
   const [exportBusy, setExportBusy] = useState(false)
 
-  const fetchRegister = useCallback(async (rangeStart, rangeEnd, limit = 500) => {
+  const fetchRegister = useCallback(async (rangeStart, rangeEnd, limit = 'all') => {
     const res = await erpAccountingAPI.getExpenseRegister(token, cleanExpenseRegisterParams({
       startDate: rangeStart,
       endDate: rangeEnd,
@@ -40,7 +40,10 @@ export function useExpenseRegisterExports({
         return
       }
 
-      const totalAmount = items.reduce((sum, row) => sum + Number(row.amount || 0), 0)
+      const summaryTotal = Number(res.summary?.totalAmount)
+      const totalAmount = Number.isFinite(summaryTotal)
+        ? summaryTotal
+        : items.reduce((sum, row) => sum + Number(row.amount || 0), 0)
       const meta = buildExpensePdfMeta({
         year,
         monthIndex: month,

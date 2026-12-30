@@ -289,6 +289,47 @@ describe('expenseReportHelpers', () => {
     expect(register.items).toHaveLength(2)
     expect(register.summary.totalCount).toBe(4)
     expect(register.summary.totalAmount).toBe(1000)
+
+    const allRows = buildExpenseRegisterFromLedger({
+      ledgerEntries,
+      accountMetaMap: meta,
+      periodStart: new Date('2026-01-01'),
+      periodEnd: new Date('2026-12-31T23:59:59'),
+      limit: 'all',
+      toMoney,
+    })
+    expect(allRows.items).toHaveLength(4)
+    expect(allRows.total).toBe(4)
+
+    const manyEntries = Array.from({ length: 544 }, (_, index) => ({
+      _id: `many-${index}`,
+      date: new Date('2026-06-01'),
+      amount: 1,
+      exchangeRate: 1,
+      debitAccountId: 'exp-1',
+      creditAccountId: 'cash-1',
+      referenceType: 'payment',
+    }))
+    const capped = buildExpenseRegisterFromLedger({
+      ledgerEntries: manyEntries,
+      accountMetaMap: meta,
+      periodStart: new Date('2026-01-01'),
+      periodEnd: new Date('2026-12-31T23:59:59'),
+      limit: 500,
+      toMoney,
+    })
+    const complete = buildExpenseRegisterFromLedger({
+      ledgerEntries: manyEntries,
+      accountMetaMap: meta,
+      periodStart: new Date('2026-01-01'),
+      periodEnd: new Date('2026-12-31T23:59:59'),
+      limit: 'all',
+      toMoney,
+    })
+    expect(capped.items).toHaveLength(500)
+    expect(capped.total).toBe(544)
+    expect(complete.items).toHaveLength(544)
+    expect(complete.summary.totalAmount).toBe(544)
     expect(register.summary.avgAmount).toBe(250)
     expect(register.summary.breakdown).toEqual([
       { name: 'Utilities', amount: 700 },

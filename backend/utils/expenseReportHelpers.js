@@ -230,7 +230,10 @@ function buildExpenseRegisterFromLedger({
       .sort((a, b) => (a.year - b.year) || (a.monthIndex - b.monthIndex)),
   }
 
-  const cappedLimit = Math.min(Math.max(Number(limit) || 200, 1), 500)
+  const wantsAll = String(limit || '').trim().toLowerCase() === 'all'
+  const cappedLimit = wantsAll
+    ? filtered.length
+    : Math.min(Math.max(Number(limit) || 200, 1), 500)
 
   return {
     total: totalCount,
