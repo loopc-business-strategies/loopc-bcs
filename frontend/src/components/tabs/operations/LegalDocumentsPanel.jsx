@@ -11,6 +11,7 @@ import {
   normalizeLegalDocumentId,
 } from '../../../api/operationsLegalDocuments'
 import LegalDocxPreviewBody from '../../legal/LegalDocxPreviewBody'
+import { kitBtnClass } from '../sharedModuleKit'
 import { OPS_C as C } from './operationsTabTokens'
 import {
   B,
@@ -465,12 +466,8 @@ function LegalDocumentsCard({ canEdit, showToast }) {
     }
   }
 
-  const chip = (active) => ({
-    ...(active ? B.pri : B.ghost),
-    ...B.sm,
-    borderRadius: 999,
-    whiteSpace: 'nowrap',
-  })
+  const chipClass = (active) => kitBtnClass(active ? 'pri' : 'ghost', 'sm')
+  const chipStyle = { borderRadius: 999, whiteSpace: 'nowrap' }
 
   return (
     <>
@@ -516,10 +513,10 @@ function LegalDocumentsCard({ canEdit, showToast }) {
           }}
         >
           <span style={{ fontSize: 11, color: C.t3, fontWeight: 700 }}>Folders</span>
-          <button type="button" onClick={() => setFolderScope('all')} style={chip(folderScope === 'all')}>
+          <button type="button" onClick={() => setFolderScope('all')} className={chipClass(folderScope === 'all')} style={chipStyle}>
             All
           </button>
-          <button type="button" onClick={() => setFolderScope('unfiled')} style={chip(folderScope === 'unfiled')}>
+          <button type="button" onClick={() => setFolderScope('unfiled')} className={chipClass(folderScope === 'unfiled')} style={chipStyle}>
             Unfiled
           </button>
           {foldersLoading && <span style={{ fontSize: 11, color: C.t3 }}>…</span>}
@@ -533,7 +530,8 @@ function LegalDocumentsCard({ canEdit, showToast }) {
                 ev.stopPropagation()
                 setFolderContextMenu({ folder: f, x: ev.clientX, y: ev.clientY })
               }}
-              style={chip(String(folderScope) === String(f._id))}
+              className={chipClass(String(folderScope) === String(f._id))}
+              style={chipStyle}
             >
               {f.name}
             </button>
