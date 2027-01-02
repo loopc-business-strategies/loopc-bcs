@@ -265,20 +265,17 @@ router.get('/ledger/next-voucher-no', protect, async (req, res) => {
     const ref = String(req.query.referenceType || 'journal').toLowerCase() === 'bank_jv' ? 'bank_jv' : 'journal'
     const { prefix } = JV_MODE_PREFIX[ref] || JV_MODE_PREFIX.journal
     const year = new Date().getFullYear()
-    const yearStart = new Date(`${year}-01-01T00:00:00.000Z`)
-    const yearEnd = new Date(`${year}-12-31T23:59:59.999Z`)
 
     const rows = await TenantLedger.find({
       isDeleted: { $ne: true },
       referenceType: ref,
-      date: { $gte: yearStart, $lte: yearEnd },
     })
       .select('description')
-      .limit(8000)
+      .limit(20000)
       .lean()
 
     let maxSeq = 0
-    const formattedRe = new RegExp(`^(${prefix})/(${year})/(\\d+)`, 'i')
+    const formattedRe = new RegExp(`^(${prefix})/(\\d{4})/(\\d+)`, 'i')
     const legacyRe = new RegExp(`^(${prefix})-(\\d+)`, 'i')
 
     for (const row of rows || []) {

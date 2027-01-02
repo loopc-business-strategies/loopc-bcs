@@ -24,6 +24,7 @@
   "accessByInvitation": "Faqat taklif orqali kirish",
   "operationsControl": "Operatsiyalarni boshqarish tizimi",
   "readOnly": "Faqat o'qish",
+  "loginFinancialYear": "Moliyaviy yil",
   "loginErrEmpty": "Foydalanuvchi nomi va parolni kiriting.",
   "loginErrNetwork": "Serverga ulanib bo'lmadi. Aloqangizni tekshiring.",
   "loginErrServer": "Kirish vaqtida server xatosi. Qayta urinib ko'ring.",

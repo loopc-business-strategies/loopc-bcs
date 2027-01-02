@@ -53,7 +53,7 @@ const buildJvDocNo = (ledger = [], mode = 'journal', now = new Date()) => {
       const formattedPrefix = String(formattedMatch[1] || '').toLowerCase()
       const y = Number(formattedMatch[2])
       const n = Number(formattedMatch[3])
-      if (formattedPrefix === String(prefix).toLowerCase() && y === year && Number.isFinite(n) && n > max) return n
+      if (formattedPrefix === String(prefix).toLowerCase() && Number.isFinite(y) && Number.isFinite(n) && n > max) return n
     }
 
     const legacyMatch = head.match(/^([A-Z]+)-(\d+)$/i)

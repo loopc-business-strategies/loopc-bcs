@@ -39,7 +39,7 @@ describe('voucherDocNo', () => {
     })
   })
 
-  test('allocateNextVoucherDocNo picks max seq + 1 for type/year', async () => {
+  test('allocateNextVoucherDocNo continues the sequence across years', async () => {
     const { allocateNextVoucherDocNo } = require('../utils/voucherDocNo')
     const TransactionModel = {
       find: () => ({
@@ -54,7 +54,7 @@ describe('voucherDocNo', () => {
         }),
       }),
     }
-    await expect(allocateNextVoucherDocNo(TransactionModel, 'payment', '2026-07-30')).resolves.toBe('Pay/2026/0011')
+    await expect(allocateNextVoucherDocNo(TransactionModel, 'payment', '2027-01-02')).resolves.toBe('Pay/2027/0100')
   })
 
   test('voucherDocNoExists returns true when an active row matches', async () => {

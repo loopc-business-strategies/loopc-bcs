@@ -647,7 +647,7 @@ function renderTabContent(
 // MAIN DASHBOARD COMPONENT
 // ══════════════════════════════════════════════
 function Dashboard() {
-  const { user, token, logout, company } = useAuth()
+  const { user, token, logout, company, financialYear } = useAuth()
   const perms = usePermissions()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1486,7 +1486,7 @@ function Dashboard() {
                   {currentTab?.label || t('dashboard')}
                 </h1>
                 <p className="topbar-subtitle hidden sm:block">
-                  {branding.displayName} | {new Date().toLocaleDateString(
+                  {branding.displayName} | FY {financialYear} | {new Date().toLocaleDateString(
                     ({ en: 'en-GB', ar: 'ar', uz: 'uz-UZ', ru: 'ru-RU' })[langMeta?.code] || 'en-GB',
                     { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
                   )}

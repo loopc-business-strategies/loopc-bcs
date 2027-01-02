@@ -3,6 +3,12 @@ const AccountingPeriod = require('../../models/AccountingPeriod')
 const { auditLog } = require('../../middleware/audit')
 const { respondRouteError } = require('../../utils/routeErrorHelpers')
 const { isAccountingPeriodClosingEnabled } = require('../../shared/accountingPeriodClosing')
+const { invalidateErpReadCaches } = require('../../utils/erpReadCaches')
+const {
+  carryForwardYearEnd,
+  clearCarriedOpenings,
+  nextYearHasLedgerActivity,
+} = require('../../services/erpAccounting/yearOpeningService')
 
 function registerAccountingPeriodRoutes(deps) {
   const {
@@ -140,6 +146,22 @@ function registerAccountingPeriodRoutes(deps) {
         changes: { previousStatus, newStatus: 'CLOSED', reason },
       })
 
+      let yearEnd = null
+      if (period.periodType === 'YEARLY') {
+        try {
+          yearEnd = await carryForwardYearEnd(period.financialYear)
+          await listPeriodsForYear(period.financialYear + 1)
+          await invalidateErpReadCaches(req.tenant || req.user?.company)
+        } catch (carryErr) {
+          period.status = previousStatus
+          period.closedAt = undefined
+          period.closedBy = undefined
+          period.closeReason = ''
+          await period.save()
+          throw carryErr
+        }
+      }
+
       let cascadedMonths = []
       if (period.periodType === 'YEARLY' && typeof cascadeCloseMonthlyPeriodsForYear === 'function') {
         const cascadeReason = reason
@@ -180,6 +202,7 @@ function registerAccountingPeriodRoutes(deps) {
           label: row.label,
           status: row.period.status,
         })),
+        yearEnd,
       })
     } catch (err) {
       return respondRouteError(res, err, { tag: 'accounting-periods.close' })
@@ -200,6 +223,14 @@ function registerAccountingPeriodRoutes(deps) {
       if (!period) return res.status(404).json({ success: false, message: 'Period not found' })
       if (period.status !== 'CLOSED') {
         return res.status(400).json({ success: false, message: 'Period is not closed.' })
+      }
+
+      if (period.periodType === 'YEARLY' && await nextYearHasLedgerActivity(period.financialYear)) {
+        return res.status(400).json({
+          success: false,
+          message: `FY ${period.financialYear + 1} already has accounting entries. Reverse those entries before reopening FY ${period.financialYear}.`,
+          code: 'NEXT_YEAR_HAS_ACTIVITY',
+        })
       }
 
       // Monthly reopen remains blocked while the year is CLOSED.
@@ -246,6 +277,11 @@ function registerAccountingPeriodRoutes(deps) {
         documentNo: label,
         changes: { previousStatus, newStatus: 'OPEN', reason },
       })
+
+      if (period.periodType === 'YEARLY') {
+        await clearCarriedOpenings(period.financialYear)
+        await invalidateErpReadCaches(req.tenant || req.user?.company)
+      }
 
       let cascadedMonths = []
       if (period.periodType === 'YEARLY' && typeof cascadeReopenMonthlyPeriodsForYear === 'function') {

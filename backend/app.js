@@ -338,7 +338,7 @@ function createApp() {
     },
     credentials: true,
     allowedHeaders: [
-      'Content-Type', 'Authorization', 'x-tenant', 'x-company', 'x-metal-rates-bridge-token',
+      'Content-Type', 'Authorization', 'x-tenant', 'x-company', 'x-financial-year', 'x-metal-rates-bridge-token',
       'x-website-enquiry-token', 'idempotency-key', 'x-csrf-token', 'x-xsrf-token', 'x-requested-with', 'Last-Event-ID',
       // MG Floor / mobile send X-Client to get Bearer-token logins; browsers only need it for local
       // Expo web testing, so production keeps browser logins cookie-only.

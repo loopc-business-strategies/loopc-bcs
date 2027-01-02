@@ -24,6 +24,7 @@
   "accessByInvitation": "الدخول بالدعوة فقط",
   "operationsControl": "نظام التحكم بالعمليات",
   "readOnly": "للقراءة فقط",
+  "loginFinancialYear": "السنة المالية",
   "loginErrEmpty": "يرجى إدخال اسم المستخدم وكلمة المرور.",
   "loginErrNetwork": "تعذر الوصول إلى الخادم. تحقق من اتصالك وأعد المحاولة.",
   "loginErrServer": "خطأ في الخادم. يرجى المحاولة مرة أخرى.",

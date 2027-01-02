@@ -24,6 +24,7 @@
   "accessByInvitation": "Access by invitation only",
   "operationsControl": "Operations Control System",
   "readOnly": "Read Only",
+  "loginFinancialYear": "Financial year",
   "loginErrEmpty": "Please enter your username and password.",
   "loginErrNetwork": "Cannot reach server. Check your connection or try again.",
   "loginErrServer": "Server error while signing in. Please try again shortly.",

@@ -25,6 +25,11 @@ import {
   loadSavedLoginCredentials,
   saveLoginCredentials,
 } from '@/src/services/savedLoginCredentials'
+import {
+  currentFinancialYear,
+  listSelectableFinancialYears,
+  loadStoredFinancialYear,
+} from '@/src/utils/financialYear'
 
 export default function LoginScreen() {
   const { login } = useAuth()
@@ -36,6 +41,8 @@ export default function LoginScreen() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [prefsLoaded, setPrefsLoaded] = useState(false)
+  const [financialYear, setFinancialYear] = useState(currentFinancialYear())
+  const yearOptions = useMemo(() => listSelectableFinancialYears(), [])
 
   const previewBranding = useMemo(() => getLoginPreviewBranding(companyCode), [companyCode])
 
@@ -47,13 +54,14 @@ export default function LoginScreen() {
   }
 
   useEffect(() => {
-    void loadSavedLoginCredentials()
-      .then((saved) => {
+    void Promise.all([loadSavedLoginCredentials(), loadStoredFinancialYear()])
+      .then(([saved, storedYear]) => {
         if (saved.remember) {
           setRememberCredentials(true)
           if (saved.companyCode) setCompanyCode(saved.companyCode)
           if (saved.name) setName(saved.name)
         }
+        if (storedYear) setFinancialYear(storedYear)
       })
       .finally(() => setPrefsLoaded(true))
   }, [])
@@ -68,7 +76,7 @@ export default function LoginScreen() {
     setLoading(true)
     try {
       await applyCompanyCode(code)
-      await login(name, password, code)
+      await login(name, password, code, financialYear)
       if (rememberCredentials) {
         await saveLoginCredentials({ companyCode: code, name })
       } else {
@@ -108,6 +116,24 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.form}>
+          <Text style={[styles.label, { color: accent.text }]}>Financial year</Text>
+          <View style={styles.yearRow}>
+            {yearOptions.map((year) => {
+              const selected = year === financialYear
+              return (
+                <Pressable
+                  key={year}
+                  onPress={() => setFinancialYear(year)}
+                  style={[
+                    styles.yearChip,
+                    selected && { backgroundColor: accent.primary, borderColor: accent.primary },
+                  ]}
+                >
+                  <Text style={[styles.yearChipText, selected && { color: '#fff' }]}>{year}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
           <Text style={[styles.label, { color: accent.text }]}>Company code</Text>
           <TextInput
             value={companyCode}
@@ -192,6 +218,19 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 15,
   },
+  yearRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  yearChip: {
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  yearChipText: { fontSize: 13, fontWeight: '700', color: '#111827' },
   rememberRow: {
     flexDirection: 'row',
     alignItems: 'center',

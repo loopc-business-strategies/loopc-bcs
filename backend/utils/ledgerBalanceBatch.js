@@ -8,19 +8,20 @@ function normalizeAccountIds(accountIds) {
 /**
  * Ledger net balance per account (debits minus credits), excluding opening balance.
  */
-async function getOutstandingMapForAccounts(Ledger, accountIds) {
+async function getOutstandingMapForAccounts(Ledger, accountIds, dateMatch = null) {
   const ids = normalizeAccountIds(accountIds)
   const map = new Map(ids.map((id) => [String(id), 0]))
   if (!ids.length) return map
 
   const amountExpr = { $multiply: ['$amount', { $ifNull: ['$exchangeRate', 1] }] }
+  const dateFilter = dateMatch ? { date: dateMatch } : {}
   const [debitAgg, creditAgg] = await Promise.all([
     Ledger.aggregate([
-      { $match: { isDeleted: { $ne: true }, debitAccountId: { $in: ids } } },
+      { $match: { isDeleted: { $ne: true }, debitAccountId: { $in: ids }, ...dateFilter } },
       { $group: { _id: '$debitAccountId', total: { $sum: amountExpr } } },
     ]),
     Ledger.aggregate([
-      { $match: { isDeleted: { $ne: true }, creditAccountId: { $in: ids } } },
+      { $match: { isDeleted: { $ne: true }, creditAccountId: { $in: ids }, ...dateFilter } },
       { $group: { _id: '$creditAccountId', total: { $sum: amountExpr } } },
     ]),
   ])

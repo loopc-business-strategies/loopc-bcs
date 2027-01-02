@@ -479,11 +479,9 @@ export function sortVouchersByDocNo(items, type) {
 export function nextVocNo(list, voucherType, docDateOverride, fallbackList = []) {
   const src = Array.isArray(list) ? list : fallbackList
   const normalizedType = String(voucherType || '').toLowerCase()
-  const currentYear = Number(getDocYear(docDateOverride))
   const nos = src
     .map((v) => parseAnyVoucherDocMeta(v?.voucherMeta?.vocNo) || parseVoucherDocMeta(v?.voucherMeta?.vocNo, normalizedType))
     .filter(Boolean)
-    .filter((meta) => meta.year === 0 || meta.year === currentYear)
     .map((meta) => meta.seq)
     .filter((n) => Number.isFinite(n) && n > 0)
   const next = nos.length ? Math.max(...nos) + 1 : 1

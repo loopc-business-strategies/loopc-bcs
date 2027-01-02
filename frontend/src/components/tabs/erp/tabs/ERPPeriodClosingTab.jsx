@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../../../context/AuthContext'
 import erpAccountingAPI from '../../../../api/erp-accounting'
 import { canManageAccountingPeriods } from '../accessPolicy'
+import { readStoredFinancialYear } from '../../../../utils/financialYear'
 import {
   FLOATING_MODAL_FOOTER_END_PAD,
   FloatingModalResizeHandle,
@@ -38,9 +39,9 @@ function StatusBadge({ status }) {
 }
 
 export default function ERPPeriodClosingTab({ C }) {
-  const { token, user } = useAuth()
+  const { token, user, company, financialYear: loginYear } = useAuth()
   const canManage = canManageAccountingPeriods(user)
-  const [financialYear, setFinancialYear] = useState(() => new Date().getUTCFullYear())
+  const [financialYear, setFinancialYear] = useState(() => loginYear || readStoredFinancialYear(company || user?.company))
   const [yearly, setYearly] = useState(null)
   const [months, setMonths] = useState([])
   const [loading, setLoading] = useState(false)
@@ -278,7 +279,7 @@ export default function ERPPeriodClosingTab({ C }) {
             <div style={{ padding: '1.25rem', overflow: 'auto', flex: 1, minHeight: 0 }}>
             {modal.mode === 'close' && modal.period.periodType === 'YEARLY' ? (
               <p style={{ marginTop: 0, color: soft, fontSize: '0.85rem' }}>
-                Closing the financial year will also close all 12 months. Accounting entries become view-only until Super Admin reopens periods.
+                Closing the financial year will also close all 12 months. Other account balances carry forward. Income and expense close into retained earnings as the year's profit and loss. Accounting entries become view-only until Super Admin reopens periods.
               </p>
             ) : null}
             {modal.mode === 'reopen' && modal.period.periodType === 'YEARLY' ? (

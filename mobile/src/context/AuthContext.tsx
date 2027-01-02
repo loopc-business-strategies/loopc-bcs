@@ -8,6 +8,7 @@ import { useTenant } from '@/src/context/TenantContext'
 import { registerExpoPushAndPost, unregisterExpoPushFromBackend, attachExpoPushReregistration } from '@/src/services/expoPushRegistration'
 import { clearDashboardCache, dashboardCacheKey, prefetchDashboard } from '@/src/services/dashboardCache'
 import { buildTenantSessionKey } from '@/src/utils/tenantSessionKey'
+import { loadStoredFinancialYear, saveFinancialYear } from '@/src/utils/financialYear'
 
 type AuthContextValue = {
   user: AuthUser | null
@@ -16,7 +17,7 @@ type AuthContextValue = {
   isAuthenticated: boolean
   sessionEpoch: number
   tenantSessionKey: string
-  login: (name: string, password: string, companyCode: string) => Promise<void>
+  login: (name: string, password: string, companyCode: string, financialYear?: number) => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isReady) return
+    void loadStoredFinancialYear()
     refreshUser()
       .catch(() => applySession(null, null))
       .finally(() => setIsLoading(false))
@@ -83,8 +85,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token, user?.id])
 
-  const login = useCallback(async (name: string, password: string, companyCode: string) => {
+  const login = useCallback(async (name: string, password: string, companyCode: string, financialYear?: number) => {
     const normalizedCode = companyCode.trim().toLowerCase()
+    await saveFinancialYear(financialYear)
     const data = await authApi.login(name.trim(), password, normalizedCode)
     if (!data.token) {
       throw new Error('Mobile login requires API token. Deploy backend auth update or use X-Client: mobile.')

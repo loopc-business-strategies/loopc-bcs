@@ -10,6 +10,12 @@ const metalSpotCache = {
 const DASHBOARD_CACHE_TTL_MS = 180000
 
 const { reportCache } = require('../../utils/erpReadCaches')
+const {
+  resolveYearBooks,
+  openingForAccount,
+  yearLedgerDateMatch,
+} = require('../../services/erpAccounting/yearOpeningService')
+const { readRequestFinancialYear } = require('../../utils/financialYearContext')
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit')
 const { createSharedRateLimitStore } = require('../../utils/sharedRateLimitStore')
 
@@ -172,14 +178,24 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       showClosed ? 'closed' : 'active',
       skipHedgedGrams ? 'exclude-hedge' : 'include-hedge',
       selectedMetalType || 'ALL',
+      readRequestFinancialYear(req) || 'legacy',
     ])
     const { payload } = await reportCache.getOrCompute(cacheKey, async () => {
 
-    const dateQuery = buildDateQuery(startDate, endDate)
+    const yearBooks = await resolveYearBooks(req)
+    const effectiveStartDate = startDate || (yearBooks.active ? yearBooks.bounds.startDate.toISOString() : startDate)
+    const effectiveEndDate = endDate || (yearBooks.active ? yearBooks.bounds.endDate.toISOString() : endDate)
+    const dateQuery = buildDateQuery(effectiveStartDate, effectiveEndDate)
     const accountQuery = showClosed ? {} : { isActive: true }
-    const accountDocs = await ChartOfAccount.find(accountQuery)
+    const rawAccountDocs = await ChartOfAccount.find(accountQuery)
       .select('accountCode accountName accountType openingBalance isActive')
       .lean()
+    const accountDocs = yearBooks.active
+      ? rawAccountDocs.map((acc) => ({
+        ...acc,
+        openingBalance: openingForAccount(acc, yearBooks.openingMap, acc.openingBalance),
+      }))
+      : rawAccountDocs
     const accountById = new Map(accountDocs.map((acc) => [String(acc._id), acc]))
     const accountObjectIds = accountDocs.map((acc) => acc._id)
 
@@ -199,9 +215,11 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
 
     // When a start date is provided, include brought-forward movement prior to the period.
     // BF applies each side independently (same as legacy JS reduce).
-    if (startDate) {
+    if (effectiveStartDate) {
+      const bfDate = { $lt: new Date(effectiveStartDate) }
+      if (yearBooks.active) bfDate.$gte = yearBooks.bounds.startDate
       const { debitMap: bfDebit, creditMap: bfCredit } = await aggregateLedgerAccountTotals(Ledger, {
-        date: { $lt: new Date(startDate) },
+        date: bfDate,
         $or: [
           { debitAccountId: { $in: accountObjectIds } },
           { creditAccountId: { $in: accountObjectIds } },
@@ -292,7 +310,9 @@ router.get('/reports/trial-balance', protect, reportExportLimiter, async (req, r
       const existingCodes = new Set(trialBalance.map((row) => row.accountCode))
       allAccounts.forEach((acc) => {
         if (!existingCodes.has(acc.accountCode)) {
-          const opening = Number(acc.openingBalance || 0)
+          const opening = yearBooks.active
+            ? openingForAccount(acc, yearBooks.openingMap, acc.openingBalance)
+            : Number(acc.openingBalance || 0)
           trialBalance.push({
             accountName: acc.accountName,
             accountCode: acc.accountCode,
@@ -623,13 +643,14 @@ router.get('/reports/balance-sheet', protect, reportExportLimiter, async (req, r
       endDate,
       includeZero,
       includeComparisons,
+      readRequestFinancialYear(req) || 'legacy',
     ])
     const { payload } = await reportCache.getOrCompute(cacheKey, async () => {
 
     const anchorDate = endDate ? new Date(endDate) : new Date()
     const [snapshot, comparisonData, inventoryItems] = await Promise.all([
-      buildBalanceSheetSummary(endDate, includeZeroRows),
-      withComparisons ? buildBalanceSheetComparisons(anchorDate, includeZeroRows) : Promise.resolve({ monthlyComparison: [], quarterlyComparison: [] }),
+      buildBalanceSheetSummary(endDate, includeZeroRows, readRequestFinancialYear(req)),
+      withComparisons ? buildBalanceSheetComparisons(anchorDate, includeZeroRows, readRequestFinancialYear(req)) : Promise.resolve({ monthlyComparison: [], quarterlyComparison: [] }),
       InventoryItem.find({ isDeleted: { $ne: true }, quantity: { $gt: 0 } })
         .populate('ledgerAccountId', 'accountCode accountName')
         .lean(),
@@ -1499,7 +1520,7 @@ router.get('/reports/dashboard', protect, reportExportLimiter, async (req, res) 
     })
     const customerLedgerIds = customers.map((customer) => customer.ledgerAccountId?._id).filter(Boolean)
     const [outstandingMap, agingMap] = await Promise.all([
-      getOutstandingMapForAccounts(Ledger, [...balanceAccountIds]),
+      getOutstandingMapForAccounts(Ledger, [...balanceAccountIds], yearLedgerDateMatch(await resolveYearBooks(req))),
       getAgingMapForAccounts(Ledger, customerLedgerIds),
     ])
 
@@ -1648,8 +1669,11 @@ router.get('/reports/dashboard', protect, reportExportLimiter, async (req, res) 
     accumulateDirectDealMetalIntoMap(customerDirectDeals || [], marginMetalPositionMap)
     accumulateMetalTransfersIntoMap(customerMetalTransfers || [], customers, marginMetalPositionMap)
 
+    const marginYearBooks = await resolveYearBooks(req)
     const customerMargins = customers.map((customer) => {
-      const opening = Number(customer.ledgerAccountId?.openingBalance ?? customer.openingBalance ?? 0)
+      const opening = marginYearBooks.active
+        ? openingForAccount(customer.ledgerAccountId || {}, marginYearBooks.openingMap, customer.ledgerAccountId?.openingBalance ?? customer.openingBalance)
+        : Number(customer.ledgerAccountId?.openingBalance ?? customer.openingBalance ?? 0)
       const ledgerId = customer.ledgerAccountId?._id
       const rawOutstanding = ledgerId
         ? opening + Number(outstandingMap.get(String(ledgerId)) || 0)

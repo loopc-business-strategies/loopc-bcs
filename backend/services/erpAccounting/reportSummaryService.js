@@ -416,14 +416,25 @@ function createReportSummaryService({ Ledger, ChartOfAccount, toMoney }) {
     return { monthlyComparison, quarterlyComparison }
   }
 
-  const buildBalanceSheetSummary = async (endDate, includeZero = false) => {
-    const [accounts, entries] = await Promise.all([
+  const buildBalanceSheetSummary = async (endDate, includeZero = false, financialYear = null) => {
+    const { applyYearOpeningsToAccounts, yearHasOpenings } = require('./yearOpeningService')
+    const { financialYearBounds, parseFinancialYear } = require('../../utils/financialYearContext')
+    const year = parseFinancialYear(financialYear) || (endDate ? new Date(endDate).getUTCFullYear() : null)
+    const yearBooksActive = year ? await yearHasOpenings(year) : false
+    const bounds = yearBooksActive ? financialYearBounds(year) : null
+    const dateFilter = {}
+    if (bounds) dateFilter.$gte = bounds.startDate
+    if (endDate) dateFilter.$lte = new Date(endDate)
+    else if (bounds) dateFilter.$lte = bounds.endDate
+
+    const [rawAccounts, entries] = await Promise.all([
       ChartOfAccount.find({ isActive: true }).lean(),
       Ledger.find({
         isDeleted: { $ne: true },
-        ...(endDate ? { date: { $lte: new Date(endDate) } } : {}),
+        ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
       }).select('debitAccountId creditAccountId amount exchangeRate').lean(),
     ])
+    const accounts = yearBooksActive ? await applyYearOpeningsToAccounts(rawAccounts, year) : rawAccounts
 
     const balanceByAccount = new Map()
     entries.forEach((entry) => {
@@ -437,7 +448,9 @@ function createReportSummaryService({ Ledger, ChartOfAccount, toMoney }) {
     return buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includeZero, toMoney)
   }
 
-  const buildBalanceSheetComparisons = async (comparisonAnchor, includeZero = false) => {
+  const buildBalanceSheetComparisons = async (comparisonAnchor, includeZero = false, financialYear = null) => {
+    const { applyYearOpeningsToAccounts, yearHasOpenings } = require('./yearOpeningService')
+    const { financialYearBounds, parseFinancialYear } = require('../../utils/financialYearContext')
     const anchorDate = comparisonAnchor ? new Date(comparisonAnchor) : new Date()
     const monthEnds = []
     for (let i = 5; i >= 0; i -= 1) {
@@ -465,43 +478,58 @@ function createReportSummaryService({ Ledger, ChartOfAccount, toMoney }) {
       }).select('date debitAccountId creditAccountId amount exchangeRate').lean(),
     ])
 
-    const summarizeAt = (asOfDate) => {
+    const yearOpeningCache = new Map()
+    const summarizeAt = async (asOfDate) => {
+      const asOfYear = parseFinancialYear(financialYear) || asOfDate.getUTCFullYear()
+      if (!yearOpeningCache.has(asOfYear)) {
+        const active = await yearHasOpenings(asOfYear)
+        yearOpeningCache.set(asOfYear, {
+          active,
+          bounds: active ? financialYearBounds(asOfYear) : null,
+          accounts: active ? await applyYearOpeningsToAccounts(accounts, asOfYear) : accounts,
+        })
+      }
+      const yearBooks = yearOpeningCache.get(asOfYear)
       const balanceByAccount = new Map()
       entries.forEach((entry) => {
-        if (new Date(entry.date) > asOfDate) return
+        const entryDate = new Date(entry.date)
+        if (entryDate > asOfDate) return
+        if (yearBooks.active && yearBooks.bounds && entryDate < yearBooks.bounds.startDate) return
         const amount = Number(entry.amount || 0) * Number(entry.exchangeRate || 1)
         const debitKey = String(entry.debitAccountId || '')
         const creditKey = String(entry.creditAccountId || '')
         if (debitKey) balanceByAccount.set(debitKey, Number(balanceByAccount.get(debitKey) || 0) + amount)
         if (creditKey) balanceByAccount.set(creditKey, Number(balanceByAccount.get(creditKey) || 0) - amount)
       })
-      return buildBalanceSheetSummaryFromBalances(accounts, balanceByAccount, includeZero, toMoney)
+      return buildBalanceSheetSummaryFromBalances(yearBooks.accounts, balanceByAccount, includeZero, toMoney)
     }
 
-    const monthlyComparison = monthEnds.map((monthEnd) => {
-      const summary = summarizeAt(monthEnd)
-      return {
+    const monthlyComparison = []
+    for (const monthEnd of monthEnds) {
+      const summary = await summarizeAt(monthEnd)
+      monthlyComparison.push({
         label: monthEnd.toLocaleString('en-US', { month: 'short', year: 'numeric' }),
         endDate: monthEnd,
         totalAssets: summary.totalAssets,
         totalLiabilities: summary.totalLiabilities,
         totalEquity: summary.totalEquity,
         workingCapital: summary.workingCapital,
-      }
-    })
+      })
+    }
 
-    const quarterlyComparison = quarterEnds.map((quarterEnd) => {
-      const summary = summarizeAt(quarterEnd)
+    const quarterlyComparison = []
+    for (const quarterEnd of quarterEnds) {
+      const summary = await summarizeAt(quarterEnd)
       const quarter = Math.floor(quarterEnd.getMonth() / 3)
-      return {
+      quarterlyComparison.push({
         label: `Q${quarter + 1} ${quarterEnd.getFullYear()}`,
         endDate: quarterEnd,
         totalAssets: summary.totalAssets,
         totalLiabilities: summary.totalLiabilities,
         totalEquity: summary.totalEquity,
         workingCapital: summary.workingCapital,
-      }
-    })
+      })
+    }
 
     return { monthlyComparison, quarterlyComparison }
   }

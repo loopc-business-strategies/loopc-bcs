@@ -9,6 +9,7 @@ const {
   accumulateMetalTransfersIntoMap,
 } = require('../../services/erpAccounting/metalPositionPolicy')
 const { computeMarginMetricsRaw, shouldSuppressSpotMetalMtmForCustomerDashboard } = require('../../services/erpAccounting/metalMarginPolicy')
+const { resolveYearBooks, openingForAccount, yearLedgerDateMatch } = require('../../services/erpAccounting/yearOpeningService')
 
 function registerCustomerRoutes(deps) {
   const {
@@ -89,16 +90,19 @@ function registerCustomerRoutes(deps) {
       const accountIds = customers.map((customer) => customer.ledgerAccountId?._id).filter(Boolean)
       const customerIds = customers.map((customer) => customer._id).filter(Boolean)
       const transferFilter = buildCustomerMetalTransferFilter(customers)
+      const yearBooks = await resolveYearBooks(req)
+      const yearDateMatch = yearLedgerDateMatch(yearBooks)
+      const yearDateFilter = yearDateMatch ? { date: yearDateMatch } : {}
       const [debitAggs, creditAggs, latestRate, metalTxs, directDeals, metalTransfers] = await Promise.all([
         accountIds.length
           ? Ledger.aggregate([
-              { $match: { debitAccountId: { $in: accountIds }, isDeleted: { $ne: true } } },
+              { $match: { debitAccountId: { $in: accountIds }, isDeleted: { $ne: true }, ...yearDateFilter } },
               { $group: { _id: '$debitAccountId', total: { $sum: { $multiply: ['$amount', { $ifNull: ['$exchangeRate', 1] }] } } } },
             ])
           : Promise.resolve([]),
         accountIds.length
           ? Ledger.aggregate([
-              { $match: { creditAccountId: { $in: accountIds }, isDeleted: { $ne: true } } },
+              { $match: { creditAccountId: { $in: accountIds }, isDeleted: { $ne: true }, ...yearDateFilter } },
               { $group: { _id: '$creditAccountId', total: { $sum: { $multiply: ['$amount', { $ifNull: ['$exchangeRate', 1] }] } } } },
             ])
           : Promise.resolve([]),
@@ -146,7 +150,9 @@ function registerCustomerRoutes(deps) {
         const customerId = String(customer._id || '')
         const debit = debitMap.get(accountId) || 0
         const credit = creditMap.get(accountId) || 0
-        const opening = Number(customer.ledgerAccountId?.openingBalance ?? customer.openingBalance ?? 0)
+        const opening = yearBooks.active
+          ? openingForAccount(customer.ledgerAccountId || {}, yearBooks.openingMap, customer.ledgerAccountId?.openingBalance ?? customer.openingBalance)
+          : Number(customer.ledgerAccountId?.openingBalance ?? customer.openingBalance ?? 0)
         const net = opening + (debit - credit)
         const outstanding = toMoney(net)
         const metalPosition = metalPositionMap.get(customerId) || createEmptyPartyPositionRow()

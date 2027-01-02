@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext'
 import { applyTenantDocumentMeta, applyTenantTheme, getTenantBranding, isLocalTenantHost, resolveTenantFromHostname, resolveTenantFromSearch } from '../config/tenantBranding'
 import TenantLoginShell from './TenantLoginShell'
 import authAPI from '../api/auth'
+import { readStoredFinancialYear } from '../utils/financialYear'
 
 function Login() {
   const navigate = useNavigate()
@@ -25,6 +26,7 @@ function Login() {
   const [loading, setLoading] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [needsSetup, setNeedsSetup] = useState(false)
+  const [financialYear, setFinancialYear] = useState(() => readStoredFinancialYear(company))
   const branding = getTenantBranding(company)
 
   useEffect(() => {
@@ -74,7 +76,7 @@ function Login() {
         const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash || ''}`
         window.history.replaceState({}, '', nextUrl)
       }
-      await login(name.trim(), password, company)
+      await login(name.trim(), password, company, financialYear)
       const dashboardPath = window.location.search.includes('company=') || window.location.search.includes('tenant=')
         ? `/dashboard${window.location.search}`
         : (isPlainLocalHost ? `/dashboard?company=${company}` : '/dashboard')
@@ -109,6 +111,8 @@ function Login() {
       loading={loading}
       showPass={showPass}
       setShowPass={setShowPass}
+      financialYear={financialYear}
+      setFinancialYear={setFinancialYear}
       handleSubmit={handleSubmit}
       t={t}
       setupNotice={needsSetup ? (

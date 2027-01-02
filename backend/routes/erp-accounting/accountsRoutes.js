@@ -24,6 +24,13 @@ const {
 const { resolveTransferSignedPureWeight } = require('../../utils/metalStockVoucherTypes')
 const { resolveRequestTenantKey } = require('../../config/tenants')
 const { enquiryCache, summaryAccountsCache } = require('../../utils/erpReadCaches')
+const {
+  resolveYearBooks,
+  openingForAccount,
+  applyYearOpeningsToAccounts,
+  yearLedgerDateMatch,
+} = require('../../services/erpAccounting/yearOpeningService')
+const { readRequestFinancialYear } = require('../../utils/financialYearContext')
 const { createServerTiming } = require('../../utils/serverTiming')
 const { _getOutstandingMapForAccounts } = require('../../utils/ledgerBalanceBatch')
 const { resolveStatementRowOriginalAmount } = require('../../services/erpAccounting/statementOriginalAmount')
@@ -156,6 +163,7 @@ router.get('/accounts', protect, async (req, res) => {
             'summary-accounts',
             page,
             limit,
+            readRequestFinancialYear(req) || 'legacy',
           ])
           const cached = await summaryAccountsCache.getShared(summaryCacheKey)
           if (cached) return res.json(cached)
@@ -171,10 +179,11 @@ router.get('/accounts', protect, async (req, res) => {
     if (!isSummaryScope) {
       accountQuery.populate('parentAccountId', 'accountName accountCode')
     }
-    const [accounts, total] = await Promise.all([
+    const [rawAccounts, total] = await Promise.all([
       accountQuery,
       ChartOfAccount.countDocuments(query),
     ])
+    const accounts = await applyYearOpeningsToAccounts(rawAccounts, readRequestFinancialYear(req))
     const payload = { success: true, accounts, total, page, limit }
     if (summaryCacheKey) {
       await summaryAccountsCache.setShared(summaryCacheKey, payload)
@@ -229,6 +238,7 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
         Number.isFinite(runningBalanceSeed) ? String(runningBalanceSeed) : '',
         statementStartDate ? statementStartDate.toISOString() : '',
         statementEndDate ? statementEndDate.toISOString() : '',
+        readRequestFinancialYear(req) || 'legacy',
       ])
       : null
     const skipEnquiryCache = String(req.query.refresh || req.query.nocache || '').trim() === '1'
@@ -259,6 +269,10 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
     }
 
     const account = accountMatches.find((row) => row.isActive) || accountMatches[0]
+    const yearBooks = await resolveYearBooks(req)
+    if (yearBooks.active) {
+      account.openingBalance = openingForAccount(account, yearBooks.openingMap, account.openingBalance)
+    }
 
     const relatedAccountIds = accountMatches.map((row) => row._id)
     if (account.accountCode === '1100') {
@@ -335,10 +349,12 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
 
     const transferTxIds = transferMetalTxs.map((tx) => tx._id).filter(Boolean)
 
+    const yearDateMatch = yearLedgerDateMatch(yearBooks)
     const ledgerExclusionMatch = {
       isDeleted: { $ne: true },
       ...(transferTxIds.length ? { referenceId: { $nin: transferTxIds } } : {}),
       referenceType: { $nin: METAL_TRANSFER_LEDGER_TYPES },
+      ...(yearDateMatch ? { date: yearDateMatch } : {}),
     }
 
     const [debitAgg, creditAgg] = await Promise.all([
@@ -408,10 +424,16 @@ router.get('/accounts/enquiry', protect, async (req, res) => {
       referenceType: { $nin: METAL_TRANSFER_LEDGER_TYPES },
       ...(transferTxIds.length ? { referenceId: { $nin: transferTxIds } } : {}),
     }
-    if (statementStartDate || statementEndDate) {
-      ledgerStatementMatch.date = {}
-      if (statementStartDate) ledgerStatementMatch.date.$gte = statementStartDate
-      if (statementEndDate) ledgerStatementMatch.date.$lte = statementEndDate
+    if (statementStartDate || statementEndDate || yearDateMatch) {
+      ledgerStatementMatch.date = yearLedgerDateMatch(yearBooks, {
+        ...(statementStartDate ? { $gte: statementStartDate } : {}),
+        ...(statementEndDate ? { $lte: statementEndDate } : {}),
+      }) || {}
+      if (!yearBooks.active) {
+        ledgerStatementMatch.date = {}
+        if (statementStartDate) ledgerStatementMatch.date.$gte = statementStartDate
+        if (statementEndDate) ledgerStatementMatch.date.$lte = statementEndDate
+      }
     }
     if (includeStatement && beforeDate && beforeId && mongoose.Types.ObjectId.isValid(beforeId)) {
       const beforeOid = new mongoose.Types.ObjectId(beforeId)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './MgLogin.css'
+import { listSelectableFinancialYears } from '../utils/financialYear'
 
 const rememberKeyFor = (tenant) => {
   const key = String(tenant || '').trim().toLowerCase()
@@ -22,10 +23,13 @@ export default function TenantLoginShell({
   loading,
   showPass,
   setShowPass,
+  financialYear,
+  setFinancialYear,
   handleSubmit,
   t,
   setupNotice,
 }) {
+  const yearOptions = listSelectableFinancialYears()
   const [remember, setRemember] = useState(false)
   const [forgotNotice, setForgotNotice] = useState('')
   const rememberKey = rememberKeyFor(branding?.key)
@@ -115,6 +119,20 @@ export default function TenantLoginShell({
             {setupNotice && <div className="mg-login__alert mg-login__alert--info">{setupNotice}</div>}
             {error && <div className="mg-login__alert mg-login__alert--error" role="alert">{error}</div>}
             {forgotNotice && <div className="mg-login__alert mg-login__alert--info">{forgotNotice}</div>}
+
+            <label className="mg-login__label" htmlFor="enterprise-login-year">{t('loginFinancialYear')}</label>
+            <div className="mg-login__field">
+              <select
+                id="enterprise-login-year"
+                value={financialYear}
+                onChange={(e) => setFinancialYear(Number(e.target.value))}
+                disabled={loading}
+              >
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+            </div>
 
             <label className="mg-login__label" htmlFor="enterprise-login-user">{t('username')}</label>
             <div className="mg-login__field">

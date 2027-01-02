@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../../context/AuthContext'
+import { readStoredFinancialYear } from '../../../../utils/financialYear'
 import { useLanguage } from '../../../../context/LanguageContext'
 import { isErpAdvancedListFiltersEnabled, isLocalTenantHost, isReportPdfDownloadEnabled } from '../../../../config/tenantBranding'
 import { resolveErpUserTenantKey } from '../resolveErpUserTenant'
@@ -49,7 +50,8 @@ export function useErpTabCoreSlice(props) {
     onOpenVoucher,
   } = props
 
-  const { user, token } = useAuth()
+  const { user, token, financialYear } = useAuth()
+  const defaultLedgerYear = String(financialYear || readStoredFinancialYear(user?.company) || '')
   const inventoryTenantKey = resolveErpUserTenantKey(user)
   const reportPdfDownloadEnabled = isReportPdfDownloadEnabled(inventoryTenantKey)
   const erpAdvancedListFiltersEnabled = isErpAdvancedListFiltersEnabled(inventoryTenantKey)
@@ -196,7 +198,7 @@ export function useErpTabCoreSlice(props) {
     referenceType: '',
     accountId: '',
     search: '',
-    year: '',
+    year: defaultLedgerYear,
     months: [],
   })
   const [editState, setEditState] = useState({ type: '', record: null, form: {} })
@@ -292,7 +294,7 @@ export function useErpTabCoreSlice(props) {
     type: '',
     startDate: '',
     endDate: '',
-    year: '',
+    year: defaultLedgerYear,
     months: [],
   })
   const [transactionSummary, setTransactionSummary] = useState({ totalCount: 0, totalAmount: 0, draft: 0, submitted: 0, approved: 0, posted: 0, returned: 0, rejected: 0 })

@@ -106,7 +106,8 @@ const normalizeVoucherMetaDocNo = (voucherType, voucherMeta) => {
 }
 
 /**
- * Allocate the next voucher doc number for a type/year from active Transaction rows.
+ * Allocate the next voucher doc number for a type from active Transaction rows.
+ * The sequence continues across financial years; the year segment follows the document date.
  * @param {import('mongoose').Model} TransactionModel
  * @param {string} voucherType
  * @param {string|Date|null} docDate
@@ -118,21 +119,21 @@ async function allocateNextVoucherDocNo(TransactionModel, voucherType, docDate =
     return buildVoucherDocNo(type || 'payment', docDate, 1)
   }
   const year = getDocYear(docDate)
-  const prefixRe = new RegExp(`^${escapeRegex(prefix)}/${year}/(\\d+)$`, 'i')
+  const prefixRe = new RegExp(`^${escapeRegex(prefix)}/(\\d{4})/(\\d+)$`, 'i')
   const rows = await TransactionModel.find({
     isDeleted: { $ne: true },
     type,
-    'voucherMeta.vocNo': new RegExp(`^${escapeRegex(prefix)}/${year}/`, 'i'),
+    'voucherMeta.vocNo': new RegExp(`^${escapeRegex(prefix)}/\\d{4}/`, 'i'),
   })
     .select('voucherMeta.vocNo')
-    .limit(8000)
+    .limit(20000)
     .lean()
 
   let maxSeq = 0
   for (const row of rows || []) {
     const match = String(row?.voucherMeta?.vocNo || '').match(prefixRe)
     if (!match) continue
-    const seq = Number(match[1])
+    const seq = Number(match[2])
     if (Number.isFinite(seq) && seq > maxSeq) maxSeq = seq
   }
   return buildVoucherDocNo(type, `${year}-01-01`, maxSeq + 1)

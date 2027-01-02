@@ -16,6 +16,11 @@ import { clearAccountEnquiryCache } from '../utils/erpAccountEnquiryCache'
 import { invalidateCatalogCache } from '../utils/erpCatalogCache'
 import { clearSummaryAccountsCache, clearErpDashLayoutCache } from '../utils/erpSummaryAccountsCache'
 import WebIdleSessionGuard from '../components/WebIdleSessionGuard'
+import {
+  applyFinancialYearHeader,
+  readStoredFinancialYear,
+  writeStoredFinancialYear,
+} from '../utils/financialYear'
 
 function clearTenantClientCaches({ includeDashLayouts = false } = {}) {
   invalidateCatalogCache()
@@ -42,11 +47,13 @@ export function AuthProvider({ children }) {
   const [company,   setCompany]   = useState(resolvedTenant)
   const [isLoading, setIsLoading] = useState(true) // checking saved session
   const [sessionPolicy, setSessionPolicy] = useState(DEFAULT_SESSION_POLICY)
+  const [financialYear, setFinancialYear] = useState(() => readStoredFinancialYear(resolvedTenant))
   const previousCompanyRef = useRef(null)
 
   // Always tell the backend which tenant this frontend belongs to
   axios.defaults.headers.common['x-tenant'] = resolvedTenant
   axios.defaults.headers.common['x-company'] = resolvedTenant
+  applyFinancialYearHeader(axios, readStoredFinancialYear(resolvedTenant))
 
   useEffect(() => {
     if (previousCompanyRef.current != null && previousCompanyRef.current !== company) {
@@ -121,6 +128,9 @@ export function AuthProvider({ children }) {
         localStorage.setItem('tenantCompany', nextTenant)
         axios.defaults.headers.common['x-tenant'] = nextTenant
         axios.defaults.headers.common['x-company'] = nextTenant
+        const restoredYear = readStoredFinancialYear(nextTenant)
+        setFinancialYear(restoredYear)
+        applyFinancialYearHeader(axios, restoredYear)
         // Restore CSRF token for cross-domain use
         if (data.csrfToken) {
           axios.defaults.headers.common['x-csrf-token'] = data.csrfToken
@@ -151,7 +161,7 @@ export function AuthProvider({ children }) {
     return undefined
   }, [user?.id])
 
-  const login = useCallback(async (name, password, selectedCompany) => {
+  const login = useCallback(async (name, password, selectedCompany, selectedYear) => {
     const tenant = resolveTenantFromSearch(
       window.location.search,
       resolveTenantFromHostname(window.location.hostname, selectedCompany || company || resolvedTenant)
@@ -169,6 +179,9 @@ export function AuthProvider({ children }) {
     localStorage.setItem('tenantCompany', nextTenant)
     axios.defaults.headers.common['x-tenant'] = nextTenant
     axios.defaults.headers.common['x-company'] = nextTenant
+    const nextYear = writeStoredFinancialYear(nextTenant, selectedYear || readStoredFinancialYear(nextTenant))
+    setFinancialYear(nextYear)
+    applyFinancialYearHeader(axios, nextYear)
     // Store CSRF token from auth response for cross-domain use
     if (data.csrfToken) {
       axios.defaults.headers.common['x-csrf-token'] = data.csrfToken
@@ -201,13 +214,14 @@ export function AuthProvider({ children }) {
     user,
     token,
     company,
+    financialYear,
     isLoading,
     sessionPolicy,
     isAuthenticated: !!user,
     setCompany,
     login,
     logout,
-  }), [user, token, company, isLoading, sessionPolicy, login, logout])
+  }), [user, token, company, financialYear, isLoading, sessionPolicy, login, logout])
 
   return (
     <AuthContext.Provider value={value}>

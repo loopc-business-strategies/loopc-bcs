@@ -1,4 +1,5 @@
 import { getApiUrl, getTenant, syncTenantFromJwt } from '@/src/config/tenant'
+import { getFinancialYear } from '@/src/utils/financialYear'
 import { notifyUnauthorized } from '@/src/api/sessionEvents'
 
 type RequestOptions = {
@@ -78,6 +79,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     'Content-Type': 'application/json',
     'x-tenant': tenant,
     'x-company': tenant,
+    'x-financial-year': String(getFinancialYear()),
     'X-Client': 'mobile',
   }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -108,6 +110,7 @@ export async function apiUploadRequest<T>(
     Accept: 'application/json',
     'x-tenant': getTenant(),
     'x-company': getTenant(),
+    'x-financial-year': String(getFinancialYear()),
     'X-Client': 'mobile',
   }
   if (token) headers.Authorization = `Bearer ${token}`

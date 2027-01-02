@@ -43,7 +43,7 @@ describe('journal voucher helpers', () => {
       { referenceType: 'journal', description: 'Jv/2025/0099 — previous year' },
     ]
 
-    expect(buildJvDocNo(ledger, 'journal', new Date('2026-05-18T00:00:00.000Z'))).toBe('Jv/2026/0004')
+    expect(buildJvDocNo(ledger, 'journal', new Date('2026-05-18T00:00:00.000Z'))).toBe('Jv/2026/0100')
     expect(buildJvDocNo(ledger, 'bank_jv', new Date('2026-05-18T00:00:00.000Z'))).toBe('BnkJV/2026/0010')
   })
 
