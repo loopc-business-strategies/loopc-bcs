@@ -16,6 +16,17 @@ import {
 } from '@/src/utils/operationsFeed'
 import { operationKeyMatchesCategory, normalizeOperationKey } from '@/src/constants/transactionTypes'
 
+function expectedMonthPresetCount(count = 24, minYear = MIN_TRANSACTION_MONTH_YEAR) {
+  const now = new Date()
+  let total = 0
+  for (let i = 0; i < count; i += 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    if (d.getFullYear() < minYear) break
+    total += 1
+  }
+  return total
+}
+
 function tx(overrides: Partial<TransactionRow> & { _id: string }): TransactionRow {
   return {
     type: 'payment',
@@ -223,8 +234,7 @@ describe('operationsFeed', () => {
   test('monthPresets excludes months before 2026', () => {
     const presets = monthPresets(24)
     expect(presets.every((p) => p.startDate >= '2026-01-01')).toBe(true)
-    const now = new Date()
-    const expectedCount = now.getMonth() + 1
+    const expectedCount = expectedMonthPresetCount(24)
     expect(presets).toHaveLength(expectedCount)
   })
 
@@ -236,8 +246,7 @@ describe('operationsFeed', () => {
     expect(months.every((p) => p.startDate >= '2026-01-01')).toBe(true)
     const keys = months.map((p) => `${p.startDate}-${p.endDate}`)
     expect(new Set(keys).size).toBe(keys.length)
-    const now = new Date()
-    expect(months).toHaveLength(now.getMonth() + 1)
+    expect(months).toHaveLength(expectedMonthPresetCount(24))
   })
 
   test('formatMoneyAmount uses currency precision', () => {
